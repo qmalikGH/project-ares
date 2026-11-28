@@ -69,7 +69,7 @@ beforeEach(() => {
   logFindFirst.mockImplementation(
     async (args: { where: { OR?: unknown }; orderBy: unknown }) => {
       if (args.where.OR) {
-        return { syncedAt: new Date("2026-11-20T05:01:00.000Z"), errorType: "NETWORK", errorMessage: "hrv: Garmin timeout after 15000 ms: hrv" };
+        return { syncedAt: new Date("2026-11-27T05:00:45.000Z"), errorType: "NETWORK", errorMessage: "hrv: Garmin timeout after 15000 ms: hrv" };
       }
       const byDay = Array.isArray(args.orderBy);
       const sorted = [...logs].sort((a, b) =>
@@ -138,13 +138,60 @@ describe("sync", () => {
     expect(sync.missingDataStreak).toBe(5); // 22.–26.11.
     expect(sync.missingDataAlert).toBe(true);
     expect(sync.lastError).toEqual({
-      at: "2026-11-20T05:01:00.000Z", type: "NETWORK", message: "hrv: Garmin timeout after 15000 ms: hrv",
+      at: "2026-11-27T05:00:45.000Z", type: "NETWORK", message: "hrv: Garmin timeout after 15000 ms: hrv",
     });
+  });
+
+  // Coach, 28.11.: an error older than the last good sync is no news.
+  it("hides an error older than the last successful sync", async () => {
+    logFindFirst.mockImplementation(async (args: { where: { OR?: unknown } }) =>
+      args.where.OR
+        ? { syncedAt: new Date("2026-08-13T05:00:00.000Z"), errorType: "AUTH_FAILURE", errorMessage: "403" }
+        : { syncedAt: new Date("2026-11-27T05:00:30.000Z"), targetDate: d("2026-11-26") },
+    );
+    const { sync } = await buildCoachingExport("u1");
+    expect(sync.lastError).toBeNull();
   });
 
   it("falls back to an empty section when the store is unavailable", async () => {
     logFindFirst.mockRejectedValue(new Error("db down"));
     const { sync } = await buildCoachingExport("u1");
     expect(sync).toMatchObject({ lastSuccessfulSyncAt: null, missingDataAlert: false });
+  });
+});
+
+// Coach, 28.11.: planned, automatically recognised and free runs must be
+// distinguishable in trainingHistory.sessions.
+describe("trainingHistory.sessions[].actual provenance", () => {
+  it("carries source and autoMatch for runs and strength", async () => {
+    const run = {
+      type: "run", source: "garmin_auto", autoMatch: "free_run", garminActivityId: 1,
+      startTimeLocal: "2026-11-18 19:52:00", durationSec: 1800, distanceM: null, averagePaceSecPerKm: null,
+      averageHr: null, maxHr: null, elevationGainM: null, calories: null, splits: [],
+    };
+    const strength = {
+      type: "strength", source: "garmin_auto", autoMatch: "same_day", garminActivityId: 2,
+      startTimeLocal: "2026-11-19 12:00:00", durationActualMin: 45, exercises: [],
+      averageHr: null, maxHr: null, calories: null,
+    };
+    const attested = {
+      type: "run", source: "attested", garminActivityId: null, startTimeLocal: "2026-11-20 18:00:00",
+      durationSec: 1200, distanceM: null, averagePaceSecPerKm: null, averageHr: null, maxHr: null,
+      elevationGainM: null, calories: null, splits: [],
+    };
+    workoutFindMany.mockImplementation(async (args: { where: { status?: string } }) => {
+      if (args.where.status) return [];
+      return [
+        { ...w("2026-11-18", "easy_run", "completed"), executedSession: run },
+        { ...w("2026-11-19", "strength_b", "completed"), executedSession: strength },
+        { ...w("2026-11-20", "easy_run", "completed"), executedSession: attested },
+      ];
+    });
+    const { trainingHistory } = await buildCoachingExport("u1");
+    const actual = trainingHistory.sessions.map((s) => s.actual);
+    expect(actual[0]).toMatchObject({ source: "garmin_auto", autoMatch: "free_run" });
+    expect(actual[1]).toMatchObject({ source: "garmin_auto", autoMatch: "same_day" });
+    expect(actual[2]).toMatchObject({ source: "attested" });
+    expect(actual[2]).not.toHaveProperty("autoMatch");
   });
 });

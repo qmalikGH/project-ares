@@ -274,6 +274,14 @@ export interface SplitData {
 }
 
 export interface ActualSessionData {
+  /**
+   * Sprint 3.4 (#28, coach 28.11.): who recorded it — "garmin_auto" (nightly
+   * import), "garmin_import" (picked in /confirm), "attested" (confirmed
+   * without watch data) or "manual".
+   */
+  source?: string;
+  /** Sprint 3.4: how the nightly import matched it — identity / same_day / free_run / claimed. */
+  autoMatch?: string;
   durationMin?: number;
   distanceKm?: number;
   avgPaceSecPerKm?: number | null;

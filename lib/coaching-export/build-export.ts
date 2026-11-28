@@ -294,8 +294,16 @@ function mapExecutedSession(json: unknown): ActualSessionData | undefined {
   if (!parsed.success) return undefined;
   const exec = parsed.data;
 
+  // Sprint 3.4 (#28, coach 28.11.): without these the coach cannot tell a
+  // planned, an automatically recognised and a free run apart.
+  const provenance = {
+    source: exec.source,
+    ...(exec.autoMatch ? { autoMatch: exec.autoMatch } : {}),
+  };
+
   if (exec.type === "run") {
     return {
+      ...provenance,
       durationMin: exec.durationSec / 60,
       distanceKm: exec.distanceM != null ? exec.distanceM / 1000 : undefined,
       avgPaceSecPerKm: exec.averagePaceSecPerKm,
@@ -314,6 +322,7 @@ function mapExecutedSession(json: unknown): ActualSessionData | undefined {
 
   // strength
   return {
+    ...provenance,
     durationMin: exec.durationActualMin,
     exercises: exec.exercises.map((e) => ({
       name: e.name,
@@ -1147,13 +1156,16 @@ async function buildSync(userId: string, today: Date): Promise<SyncSection> {
     daysWithoutGarminData: gaps.missing,
     missingDataStreak: gaps.streak,
     missingDataAlert: gaps.streak >= MISSING_DATA_ALERT_DAYS,
-    lastError: lastErr
-      ? {
-          at: lastErr.syncedAt.toISOString(),
-          type: lastErr.errorType,
-          message: lastErr.errorMessage ? lastErr.errorMessage.slice(0, 300) : null,
-        }
-      : null,
+    // Coach, 28.11.: only an error after the last good sync is news — an
+    // August failure next to a sync from this morning just misleads.
+    lastError:
+      lastErr && (!lastOk || lastErr.syncedAt.getTime() > lastOk.syncedAt.getTime())
+        ? {
+            at: lastErr.syncedAt.toISOString(),
+            type: lastErr.errorType,
+            message: lastErr.errorMessage ? lastErr.errorMessage.slice(0, 300) : null,
+          }
+        : null,
   };
 }
 
