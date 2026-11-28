@@ -64,6 +64,26 @@ function timedClient(client: GarminLikeClient): GarminLikeClient {
   };
 }
 
+/** Sprint 3.4 (#28, D2): how many replaced workout ids a session remembers. */
+export const PREVIOUS_WORKOUT_IDS_CAP = 20;
+
+/**
+ * Sprint 3.4 (#28, D2): append the id a re-push or removal replaces. A watch
+ * can still start an older copy; identity matching (auto-import) checks these.
+ * Pure. Newest last, no duplicates, capped.
+ */
+export function withPreviousWorkoutId(
+  previous: readonly string[] | null | undefined,
+  replaced: string | null | undefined,
+  next?: string | null,
+): string[] {
+  const list = [...(previous ?? [])];
+  if (!replaced || replaced === next) return list;
+  const out = list.filter((id) => id !== replaced);
+  out.push(replaced);
+  return out.slice(-PREVIOUS_WORKOUT_IDS_CAP);
+}
+
 export interface PushResult {
   pushed: boolean;
   garminWorkoutId?: string;
@@ -110,6 +130,7 @@ export async function pushWorkoutToGarmin(
     select: {
       garminWorkoutId: true,
       garminScheduledWorkoutId: true,
+      previousGarminWorkoutIds: true,
     },
   });
 
@@ -160,6 +181,12 @@ export async function pushWorkoutToGarmin(
       where: { id: workoutDbId },
       data: {
         garminWorkoutId: newWorkoutId,
+        // Sprint 3.4 (#28, D2): the replaced id stays matchable.
+        previousGarminWorkoutIds: withPreviousWorkoutId(
+          existing?.previousGarminWorkoutIds,
+          existing?.garminWorkoutId,
+          newWorkoutId,
+        ),
         garminScheduledWorkoutId: scheduledWorkoutId || null,
         garminScheduledAt: new Date(),
         garminPushStatus: "synced",
@@ -203,7 +230,7 @@ export async function removeWorkoutFromGarmin(
 ): Promise<{ removed: boolean; error?: string }> {
   const w = await db.workout.findUnique({
     where: { id: workoutDbId },
-    select: { garminWorkoutId: true, garminScheduledWorkoutId: true },
+    select: { garminWorkoutId: true, garminScheduledWorkoutId: true, previousGarminWorkoutIds: true },
   });
   if (!w?.garminWorkoutId) {
     return { removed: false };
@@ -233,6 +260,8 @@ export async function removeWorkoutFromGarmin(
       where: { id: workoutDbId },
       data: {
         garminWorkoutId: null,
+        // Sprint 3.4 (#28, D2): an id removed from the watch stays matchable.
+        previousGarminWorkoutIds: withPreviousWorkoutId(w.previousGarminWorkoutIds, w.garminWorkoutId),
         garminScheduledWorkoutId: null,
         garminScheduledAt: null,
         garminPushStatus: "removed",

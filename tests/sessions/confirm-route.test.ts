@@ -683,10 +683,25 @@ describe("claiming the nightly free run", () => {
     });
   });
 
+  // Sprint 3.4 D3: from the day before or after too.
+  it.each([
+    ["the day before", -86400000],
+    ["the day after", 86400000],
+  ])("claims a free run from %s", async (_label, offset) => {
+    workoutFindFirst
+      .mockResolvedValueOnce(plannedRun({ type: "threshold_run", plannedSession: { type: "threshold_run", durationMin: 40 } }))
+      .mockResolvedValueOnce({ ...AUTO_RUN, date: new Date(WORKOUT_DATE.getTime() + offset) });
+    const res = await POST(post({
+      items: [{ workoutId: "w-run", action: "attest", rpe: 7, shinPainNrs: 0, garminActivityId: 777 }],
+    }));
+    expect((await res.json()).results[0]).toMatchObject({ outcome: "attested", claimedAutoRun: "w-auto" });
+    expect(workoutDelete).toHaveBeenCalledWith({ where: { id: "w-auto" } });
+  });
+
   it.each([
     ["already rated", { rpe: 5 }],
     ["not a free run", { executedSession: { type: "run", source: "garmin_auto", autoMatch: "same_day" } }],
-    ["another day", { date: new Date(WORKOUT_DATE.getTime() + 86400000) }],
+    ["two days away", { date: new Date(WORKOUT_DATE.getTime() + 2 * 86400000) }],
   ])("refuses a run that is %s", async (_label, over) => {
     workoutFindFirst
       .mockResolvedValueOnce(plannedRun())

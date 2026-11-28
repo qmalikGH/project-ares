@@ -72,10 +72,12 @@ beforeEach(() => {
 });
 
 describe("trainingHistory.last28Days (C2)", () => {
-  it("only reads up to today", async () => {
+  it("only reads up to today — plus sessions of this week already done (3.4 D1)", async () => {
     await buildCoachingExport("u1");
-    const historyCall = workoutFindMany.mock.calls.find((c) => !c[0].where.status)![0];
-    expect(historyCall.where.date.lte).toEqual(d("2026-10-20"));
+    const historyCall = workoutFindMany.mock.calls.find((c) => c[0].where.OR)![0];
+    expect(historyCall.where.OR[0].date.lte).toEqual(d("2026-10-20"));
+    // Tue 20.10.: completed rows dated up to Sun 25.10. may already be done.
+    expect(historyCall.where.OR[1]).toEqual({ status: "completed", date: { gt: d("2026-10-20"), lte: d("2026-10-25") } });
   });
 
   it("leaves sessions inside a closed layoff gap and the home routine out of the rate", async () => {

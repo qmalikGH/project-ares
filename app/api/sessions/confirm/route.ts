@@ -284,11 +284,13 @@ export async function POST(req: Request) {
                 plannedSession: true, executedSession: true,
               },
             });
+        // Sprint 3.4 D3: from the day before or after too (±1, like the
+        // suggestions), not further.
         const claimable =
           owner != null &&
           !isStrength &&
           isClaimableAutoRun(owner) &&
-          owner.date.getTime() === workout.date.getTime();
+          Math.abs(owner.date.getTime() - workout.date.getTime()) <= 86400000;
         if (activitiesUsedInBatch.has(activityId) || (owner && !claimable)) {
           results.push({ workoutId: item.workoutId, outcome: "activity_taken", cohort });
           continue;

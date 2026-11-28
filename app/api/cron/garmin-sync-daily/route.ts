@@ -21,6 +21,7 @@ import { syncGarminForDate, unreachableSyncResult } from "@/lib/garmin/sync";
 import { persistGarminSync, writeGarminSyncFailureLog } from "@/lib/garmin/persist";
 import { autoImportFromStore } from "@/lib/garmin/auto-import";
 import { refreshAfterImport } from "@/lib/garmin/plan-refresh";
+import { removeWorkoutFromGarmin } from "@/lib/garmin/workout-sync";
 import { NON_TRAINING_TYPES } from "@/lib/coach-engine/prevention";
 import { MISSING_DATA_ALERT_DAYS, watchDataGaps } from "@/lib/garmin/data-gaps";
 import { syncRecentActivities } from "@/lib/garmin/activity-store";
@@ -256,7 +257,11 @@ async function runAutoImport(
   const out: Pick<UserResult, "autoImported" | "rawOnly" | "planRefresh" | "missingSessions"> = {};
   try {
     const from = new Date(today.getTime() - ACTIVITY_SYNC_DAYS * 86400000);
-    const imp = await autoImportFromStore(userId, { from, to: yesterday }, { today });
+    const imp = await autoImportFromStore(
+      userId,
+      { from, to: yesterday },
+      { today, removeFromWatch: removeWorkoutFromGarmin },
+    );
     for (const e of imp.errors) noteError("auto-import", e);
     if (imp.imported.length > 0) {
       out.autoImported = imp.imported.map((i) => `${i.date} ${i.type} (${i.match})`);

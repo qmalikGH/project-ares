@@ -31,8 +31,14 @@ export interface ActivityEntry {
   /** "m:ss" per km, null without distance. */
   pace: string | null;
   averageHr: number | null;
-  /** True when the activity was started from a workout pushed to the watch. */
+  /**
+   * True when the activity was started from a workout WE pushed to the watch
+   * (its id is or was one of ours — D2). A Garmin daily suggestion ("Base",
+   * "Threshold") carries a workout id too, but not one of ours: false.
+   */
   fromPushedWorkout: boolean;
+  /** Sprint 3.4 (D2): started from one of Garmin's own suggested workouts. */
+  fromGarminSuggestion: boolean;
   /** The session this activity completed, or null (raw only). */
   linkedSession: { date: string; type: string; status: string } | null;
 }
@@ -282,6 +288,12 @@ export interface ActualSessionData {
   source?: string;
   /** Sprint 3.4: how the nightly import matched it — identity / same_day / free_run / claimed. */
   autoMatch?: string;
+  /**
+   * Sprint 3.4 (#28, D1): the day the recording was made, when a Garmin
+   * recording exists. Differs from the session's date when the pushed workout
+   * was started on another day of the plan week.
+   */
+  performedOn?: string;
   durationMin?: number;
   distanceKm?: number;
   avgPaceSecPerKm?: number | null;

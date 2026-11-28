@@ -33,6 +33,7 @@ import { materializeWorkouts } from "@/lib/coach-engine/materialize";
 import { createNotificationIfNew } from "@/lib/notifications/create";
 import { ExecutedSessionSchema } from "@/lib/coach-engine/types";
 import { NON_TRAINING_TYPES } from "@/lib/coach-engine/prevention";
+import { EARLY_COMPLETION_DAYS, performedTrainingDays } from "@/lib/coach-engine/performed-date";
 import { combineShinValues, loadShinReportValues, SHIN_SIGNAL_WINDOW_DAYS } from "@/lib/db/queries/shin-signal";
 import {
   decideVdotUpdate,
@@ -248,17 +249,22 @@ async function loadBrakes(
   userId: string,
   today0: Date,
 ): Promise<{ layoffActive: boolean; volumeGate: "progress" | "hold" | "regress" }> {
-  const completed = await db.workout.findMany({
+  const completedRows = await db.workout.findMany({
     where: {
       userId,
       status: "completed",
-      date: { gte: new Date(today0.getTime() - 180 * 86400000), lte: today0 },
+      // Sprint 3.4 (#28, D1): same reading as regenerate-plans — the day run.
+      date: {
+        gte: new Date(today0.getTime() - 180 * 86400000),
+        lte: new Date(today0.getTime() + EARLY_COMPLETION_DAYS * 86400000),
+      },
       // Sprint 3.3 (A4): the home prevention routine must not hide a layoff.
       NOT: { type: { in: [...NON_TRAINING_TYPES] } },
     },
     orderBy: { date: "asc" },
-    select: { date: true, type: true },
+    select: { date: true, type: true, executedSession: true },
   });
+  const completed = performedTrainingDays(completedRows, today0);
 
   const nextWeek = await db.weeklyPlan.findFirst({
     where: { phase: { macrocycle: { userId, status: "active" } }, endDate: { gt: today0 } },

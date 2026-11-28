@@ -15,8 +15,11 @@
 // THREE PASSES, strictest first
 //
 //   1. identity — the activity carries the workoutId we pushed to the watch
-//      (activity.workoutId === Workout.garminWorkoutId), same local day.
-//      Any session type, strength included.
+//      (activity.workoutId === Workout.garminWorkoutId, or an id a re-push
+//      replaced), same local day. Any session type, strength included.
+//  1b. identity, same plan week (Sprint 3.4 D1) — the same, on another day of
+//      the activity's Mon–Sun week. A session planned later is taken off the
+//      watch calendar.
 //   2. same day — a run of ≥ 10 min on the day of an OPEN easy_run or
 //      long_run completes it, even without a pushed workout; the longest run
 //      of the day wins. Likewise a strength activity of ≥ 20 min for an open
@@ -49,6 +52,7 @@ import { db } from "@/lib/db/client";
 import type { AutoMatch } from "@/lib/coach-engine/types";
 import { createFreeRunWorkout } from "@/lib/sessions/free-run";
 import { runImportFromStored, strengthImportFromStored } from "./run-import";
+import { startOfIsoWeek } from "@/lib/coach-engine/comeback";
 
 /** Pass 3: a run shorter than this stays raw data (coach decision, #28). */
 export const FREE_RUN_MIN_SEC = 15 * 60;
@@ -95,7 +99,19 @@ export interface AutoImportResult {
   errors: string[];
 }
 
-type Planned = { id: string; date: Date; type: string; garminWorkoutId: string | null };
+type Planned = {
+  id: string;
+  date: Date;
+  type: string;
+  garminWorkoutId: string | null;
+  /** Sprint 3.4 (#28, D2): ids a re-push replaced. */
+  previousGarminWorkoutIds: string[];
+};
+
+/** Every workout id this session was ever pushed under (D2). */
+function pushedIdsOf(w: Planned): string[] {
+  return [w.garminWorkoutId, ...(w.previousGarminWorkoutIds ?? [])].filter((id): id is string => !!id);
+}
 
 function key(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -123,6 +139,12 @@ export async function autoImportFromStore(
     dryRun?: boolean;
     /** The user's local today (UTC midnight); for the details grace period. */
     today?: Date;
+    /**
+     * Sprint 3.4 (#28, D1): take a session off the watch calendar when pass 1b
+     * completes it before its planned day, so the watch does not offer it
+     * again. The cron passes removeWorkoutFromGarmin.
+     */
+    removeFromWatch?: (workoutDbId: string) => Promise<{ removed: boolean; error?: string }>;
   } = {},
 ): Promise<AutoImportResult> {
   const dryRun = opts.dryRun === true;
@@ -152,9 +174,20 @@ export async function autoImportFromStore(
     pool = pool.filter((a) => !byActivity.has(a.activityId));
   }
 
+  // Sprint 3.4 (#28, D1): the whole plan weeks (Mon–Sun) around the window —
+  // pass 1b may complete a session planned later in the activity's week.
+  // Passes 2 and 3 only match on the activity's own day, so the wider range
+  // changes nothing for them.
   const planned: Planned[] = await db.workout.findMany({
-    where: { userId, status: "planned", date: { gte: window.from, lte: window.to } },
-    select: { id: true, date: true, type: true, garminWorkoutId: true },
+    where: {
+      userId,
+      status: "planned",
+      date: {
+        gte: startOfIsoWeek(window.from),
+        lte: new Date(startOfIsoWeek(window.to).getTime() + 6 * 86400000),
+      },
+    },
+    select: { id: true, date: true, type: true, garminWorkoutId: true, previousGarminWorkoutIds: true },
   });
   const usedWorkouts = new Set<string>();
   const usedActivities = new Set<string>();
@@ -229,14 +262,50 @@ export async function autoImportFromStore(
     }
   };
 
-  // ── Pass 1: identity ────────────────────────────────────────────────────
+  // ── Pass 1: identity, same day ──────────────────────────────────────────
+  // D2: also an id a re-push replaced.
   for (const w of planned) {
-    if (!w.garminWorkoutId) continue;
+    const ids = pushedIdsOf(w);
+    if (ids.length === 0) continue;
     const exact = pool
       .filter((a) => !usedActivities.has(a.id))
-      .filter((a) => a.workoutId === w.garminWorkoutId && key(a.localDate) === key(w.date))
+      .filter((a) => a.workoutId != null && ids.includes(a.workoutId) && key(a.localDate) === key(w.date))
       .sort((x, y) => y.durationSec - x.durationSec);
     if (exact.length > 0) await linkPlanned(w, exact[0], "identity");
+  }
+
+  // ── Pass 1b: identity, same plan week (Sprint 3.4, #28 D1) ─────────────
+  // Identity is no guess, so "no ±1-day matching" does not apply here: a
+  // pushed workout started on another day of the same Mon–Sun week completes
+  // its session, whatever the type (quality included, with ladder credit).
+  // The session keeps its planned date — materializeWorkouts creates sessions
+  // per (date, type) from the week plan, so moving it would recreate the
+  // planned one. The day it was run is the recording's startTimeLocal
+  // (export: actual.performedOn; regenerate counts that day).
+  for (const a of pool) {
+    if (usedActivities.has(a.id) || a.workoutId == null) continue;
+    const week = key(startOfIsoWeek(a.localDate));
+    const target = planned
+      .filter((w) => !usedWorkouts.has(w.id))
+      .filter((w) => pushedIdsOf(w).includes(a.workoutId as string))
+      .filter((w) => key(startOfIsoWeek(w.date)) === week)
+      .sort(
+        (x, y) =>
+          Math.abs(x.date.getTime() - a.localDate.getTime()) - Math.abs(y.date.getTime() - a.localDate.getTime()),
+      )[0];
+    if (!target) continue;
+    const before = result.imported.length;
+    await linkPlanned(target, a, "identity");
+    const linked = result.imported.length > before;
+    // Planned for a later day: take it off the watch calendar.
+    if (linked && !dryRun && target.date.getTime() > a.localDate.getTime() && opts.removeFromWatch) {
+      try {
+        const r = await opts.removeFromWatch(target.id);
+        if (r.error) result.errors.push(`remove from watch ${key(target.date)}: ${r.error}`);
+      } catch (e) {
+        result.errors.push(`remove from watch ${key(target.date)}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   }
 
   // ── Pass 2: same day — easy and long runs (strength below) ──────────────

@@ -21,6 +21,7 @@ config({ path: ".env.local" });
 import { db } from "@/lib/db/client";
 import { userTodayForUser } from "@/lib/date";
 import { autoImportFromStore } from "@/lib/garmin/auto-import";
+import { removeWorkoutFromGarmin } from "@/lib/garmin/workout-sync";
 
 const APPLY = process.argv.includes("--apply");
 const fromArg = process.argv.find((a) => a.startsWith("--from="))?.slice(7);
@@ -55,7 +56,11 @@ async function main() {
     return;
   }
 
-  const r = await autoImportFromStore(userId, { from, to }, { dryRun: !APPLY });
+  const r = await autoImportFromStore(
+    userId,
+    { from, to },
+    { dryRun: !APPLY, removeFromWatch: removeWorkoutFromGarmin },
+  );
   for (const i of r.imported) {
     console.log(`  ✓ ${i.date} ${i.type.padEnd(14)} ${i.match.padEnd(9)} ${i.durationActualMin} min`);
   }

@@ -10,6 +10,7 @@ import { HR_CALIBRATION_WINDOW_DAYS, rollingRestingHr } from "@/lib/coach-engine
 import { NON_TRAINING_TYPES } from "@/lib/coach-engine/prevention";
 import { RECIPE_TEMPLATES } from "@/lib/nutrition/recipe-templates";
 import { isRunType, isStrengthType } from "@/lib/db/queries/progress-helpers";
+import { performedDateOf } from "@/lib/coach-engine/performed-date";
 import { MISSING_DATA_ALERT_DAYS, watchDataGaps } from "@/lib/garmin/data-gaps";
 import type {
   CoachingExport,
@@ -289,16 +290,21 @@ function mapPlannedSession(json: unknown): PlannedSessionData {
   };
 }
 
-function mapExecutedSession(json: unknown): ActualSessionData | undefined {
+function mapExecutedSession(json: unknown, plannedDate?: Date): ActualSessionData | undefined {
   const parsed = ExecutedSessionSchema.safeParse(json);
   if (!parsed.success) return undefined;
   const exec = parsed.data;
 
   // Sprint 3.4 (#28, coach 28.11.): without these the coach cannot tell a
   // planned, an automatically recognised and a free run apart.
+  // Sprint 3.4 (#28, D1): the day it was run, when a recording knows it.
+  const performed = plannedDate ? performedDateOf(exec, plannedDate) : null;
   const provenance = {
     source: exec.source,
     ...(exec.autoMatch ? { autoMatch: exec.autoMatch } : {}),
+    ...(performed && (exec.source === "garmin_auto" || exec.source === "garmin_import")
+      ? { performedOn: formatDateStr(performed) }
+      : {}),
   };
 
   if (exec.type === "run") {
@@ -383,9 +389,20 @@ async function buildTrainingHistory(userId: string, today: Date): Promise<Traini
   // Sprint 3.3 (C2): history ends today. Without the upper bound every future
   // session of the plan was counted as "planned".
   const todayKey = dayKey(today);
+  // Sprint 3.4 (#28, D1): plus sessions dated later this week that are
+  // already done (identity within the plan week) — they would otherwise only
+  // show up once their planned day has passed.
+  const isoDowToday = todayKey.getUTCDay() || 7;
+  const endOfWeek = new Date(todayKey.getTime() + (7 - isoDowToday) * 86400000);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const workouts: any[] = await db.workout.findMany({
-    where: { userId, date: { gte: cutoff, lte: todayKey } },
+    where: {
+      userId,
+      OR: [
+        { date: { gte: cutoff, lte: todayKey } },
+        { status: "completed", date: { gt: todayKey, lte: endOfWeek } },
+      ],
+    },
     orderBy: { date: "asc" },
   });
 
@@ -467,7 +484,7 @@ async function buildTrainingHistory(userId: string, today: Date): Promise<Traini
     }
 
     const weekKey = isoWeekKey(w.date);
-    const actual = w.executedSession ? mapExecutedSession(w.executedSession) : undefined;
+    const actual = w.executedSession ? mapExecutedSession(w.executedSession, w.date) : undefined;
 
     if (isRunType(w.type) || isStrengthType(w.type)) {
       const agg = weekAgg.get(weekKey) ?? {
@@ -1104,6 +1121,20 @@ async function buildActivities(userId: string, today: Date): Promise<ActivitiesS
       workout: { select: { date: true, type: true, status: true } },
     },
   });
+  // Sprint 3.4 (#28, D2): "from a pushed workout" means one of OUR ids,
+  // current or replaced. Garmin's own suggestions carry ids too.
+  const ids = [...new Set(rows.map((a) => a.workoutId).filter((id): id is string => !!id))];
+  const ours = new Set<string>();
+  if (ids.length > 0) {
+    const owners = await db.workout.findMany({
+      where: { userId, OR: [{ garminWorkoutId: { in: ids } }, { previousGarminWorkoutIds: { hasSome: ids } }] },
+      select: { garminWorkoutId: true, previousGarminWorkoutIds: true },
+    });
+    for (const o of owners) {
+      if (o.garminWorkoutId) ours.add(o.garminWorkoutId);
+      for (const id of o.previousGarminWorkoutIds ?? []) ours.add(id);
+    }
+  }
   const items: ActivityEntry[] = rows.map((a) => ({
     date: formatDateStr(a.localDate),
     startTimeLocal: a.startTimeLocal,
@@ -1113,7 +1144,8 @@ async function buildActivities(userId: string, today: Date): Promise<ActivitiesS
     distanceKm: a.distanceM != null ? Math.round(a.distanceM / 100) / 10 : null,
     pace: formatPace(a.averagePaceSecPerKm),
     averageHr: a.averageHr,
-    fromPushedWorkout: a.workoutId != null,
+    fromPushedWorkout: a.workoutId != null && ours.has(a.workoutId),
+    fromGarminSuggestion: a.workoutId != null && !ours.has(a.workoutId),
     linkedSession: a.workout
       ? { date: formatDateStr(a.workout.date), type: a.workout.type, status: a.workout.status }
       : null,

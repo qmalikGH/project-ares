@@ -271,6 +271,10 @@ model Workout {
   // Garmin Workout Push (Sprint v0.9) — tracks pushed-to-watch state.
   // Set by /api/cron/garmin-workout-push (vorabend) or manual sync.
   garminWorkoutId          String?
+  /// Sprint 3.4 (#28, D2): ids this session carried before a re-push replaced
+  /// them. A watch can still start an older copy; identity matching checks
+  /// these too. Newest last, capped.
+  previousGarminWorkoutIds String[]  @default([])
   garminScheduledWorkoutId String?
   garminScheduledAt        DateTime?
   garminPushStatus         String? // "synced" | "failed" | "removed"
