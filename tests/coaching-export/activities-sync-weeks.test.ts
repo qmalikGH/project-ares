@@ -253,4 +253,45 @@ describe("Nachtrag D in the export", () => {
       actual: { source: "garmin_auto", autoMatch: "identity", performedOn: "2026-11-18" },
     });
   });
+});
+
+// Coach, 28.11.: ids replaced before D2 existed are unknown although they were
+// ours — the name decides. One test per state.
+describe("activities: pushed by us vs. Garmin suggestion", () => {
+  function act(workoutId: string | null, activityName: string) {
+    return {
+      localDate: d("2026-11-20"), startTimeLocal: "2026-11-20 18:00:00", activityName, category: "run",
+      garminType: "running", durationSec: 1800, distanceM: null, averagePaceSecPerKm: null,
+      averageHr: null, workoutId, workout: null,
+    };
+  }
+  beforeEach(() => {
+    workoutFindMany.mockImplementation(async (args: { where: { status?: string; OR?: Array<Record<string, unknown>> } }) =>
+      args.where.OR?.some((c) => "garminWorkoutId" in c) ? [{ garminWorkoutId: "known", previousGarminWorkoutIds: [] }] : [],
+    );
+  });
+
+  it("a known id is ours, whatever the name", async () => {
+    activityFindMany.mockResolvedValue([act("known", "Berlin - Lauf")]);
+    const { activities } = await buildCoachingExport("u1");
+    expect(activities.items[0]).toMatchObject({ activityName: "Berlin - Lauf", fromPushedWorkout: true, fromGarminSuggestion: false });
+  });
+
+  it("an unknown id with our name scheme is ours (replaced before D2)", async () => {
+    activityFindMany.mockResolvedValue([act("replaced-long-ago", "Berlin - Easy Run 26min")]);
+    const { activities } = await buildCoachingExport("u1");
+    expect(activities.items[0]).toMatchObject({ fromPushedWorkout: true, fromGarminSuggestion: false });
+  });
+
+  it("an unknown id with another name is a Garmin suggestion", async () => {
+    activityFindMany.mockResolvedValue([act("garmin-own", "Berlin - Base")]);
+    const { activities } = await buildCoachingExport("u1");
+    expect(activities.items[0]).toMatchObject({ activityName: "Berlin - Base", fromPushedWorkout: false, fromGarminSuggestion: true });
+  });
+
+  it("no workout id: neither", async () => {
+    activityFindMany.mockResolvedValue([act(null, "Berlin Running")]);
+    const { activities } = await buildCoachingExport("u1");
+    expect(activities.items[0]).toMatchObject({ fromPushedWorkout: false, fromGarminSuggestion: false });
+  });
 });

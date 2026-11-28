@@ -11,6 +11,7 @@ import { NON_TRAINING_TYPES } from "@/lib/coach-engine/prevention";
 import { RECIPE_TEMPLATES } from "@/lib/nutrition/recipe-templates";
 import { isRunType, isStrengthType } from "@/lib/db/queries/progress-helpers";
 import { performedDateOf } from "@/lib/coach-engine/performed-date";
+import { isOurWorkoutName } from "@/lib/garmin/workout-builder";
 import { MISSING_DATA_ALERT_DAYS, watchDataGaps } from "@/lib/garmin/data-gaps";
 import type {
   CoachingExport,
@@ -1111,6 +1112,7 @@ async function buildActivities(userId: string, today: Date): Promise<ActivitiesS
     select: {
       localDate: true,
       startTimeLocal: true,
+      activityName: true,
       category: true,
       garminType: true,
       durationSec: true,
@@ -1135,8 +1137,13 @@ async function buildActivities(userId: string, today: Date): Promise<ActivitiesS
       for (const id of o.previousGarminWorkoutIds ?? []) ours.add(id);
     }
   }
+  // Coach, 28.11.: an id replaced before D2 is unknown although it was ours —
+  // our names carry the volume, Garmin's suggestions do not.
+  const pushedByUs = (a: { workoutId: string | null; activityName: string | null }) =>
+    a.workoutId != null && (ours.has(a.workoutId) || isOurWorkoutName(a.activityName));
   const items: ActivityEntry[] = rows.map((a) => ({
     date: formatDateStr(a.localDate),
+    activityName: a.activityName,
     startTimeLocal: a.startTimeLocal,
     category: a.category,
     garminType: a.garminType,
@@ -1144,8 +1151,8 @@ async function buildActivities(userId: string, today: Date): Promise<ActivitiesS
     distanceKm: a.distanceM != null ? Math.round(a.distanceM / 100) / 10 : null,
     pace: formatPace(a.averagePaceSecPerKm),
     averageHr: a.averageHr,
-    fromPushedWorkout: a.workoutId != null && ours.has(a.workoutId),
-    fromGarminSuggestion: a.workoutId != null && !ours.has(a.workoutId),
+    fromPushedWorkout: pushedByUs(a),
+    fromGarminSuggestion: a.workoutId != null && !pushedByUs(a),
     linkedSession: a.workout
       ? { date: formatDateStr(a.workout.date), type: a.workout.type, status: a.workout.status }
       : null,

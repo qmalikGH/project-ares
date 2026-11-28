@@ -303,6 +303,24 @@ function wrap(
   };
 }
 
+/**
+ * Sprint 3.4 (#28, coach 28.11.): the names this builder gives workouts —
+ * always with the volume ("Easy Run 26min", "Threshold 2×10min",
+ * "Long Run 46min", "VO2max 5×3min", "3-km-Test", "Kraft A"). An activity
+ * started from such a workout carries the name, often with Garmin's location
+ * prefix ("Berlin - Easy Run 26min"). Garmin's own daily suggestions are
+ * named without volume ("Base", "Threshold"). Used by the export to tell the
+ * two apart when a workout id is no longer known (replaced before
+ * previousGarminWorkoutIds existed). Keep in step with the names below —
+ * tests/garmin/workout-builder.test.ts builds every type and checks them.
+ */
+const OUR_WORKOUT_NAME =
+  /^(?:.+ - )?(?:(?:Easy Run|Long Run|Tempo|Threshold|Calibration Run|VO2max) \d+(?:[.,]\d+)?(?:×\d+(?:[.,]\d+)?)?min|\d+(?:[.,]\d+)?-km-Test|Kraft [ABC])$/;
+
+export function isOurWorkoutName(activityName: string | null | undefined): boolean {
+  return typeof activityName === "string" && OUR_WORKOUT_NAME.test(activityName.trim());
+}
+
 const STRENGTH_LABEL: Record<string, string> = {
   strength_a: "Kraft A",
   strength_b: "Kraft B",

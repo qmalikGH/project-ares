@@ -22,6 +22,8 @@ export interface CoachingExport {
 
 export interface ActivityEntry {
   date: string;
+  /** Sprint 3.4 (coach 28.11.): Garmin's activity name, e.g. "Berlin - Easy Run 26min". */
+  activityName: string | null;
   startTimeLocal: string;
   /** "run" | "strength" | "other" */
   category: string;
@@ -32,12 +34,16 @@ export interface ActivityEntry {
   pace: string | null;
   averageHr: number | null;
   /**
-   * True when the activity was started from a workout WE pushed to the watch
-   * (its id is or was one of ours — D2). A Garmin daily suggestion ("Base",
-   * "Threshold") carries a workout id too, but not one of ours: false.
+   * True when the activity was started from a workout WE pushed to the watch:
+   * its id is or was one of ours (D2), or — for ids replaced before D2
+   * existed — its name follows our scheme ("Easy Run 26min", "Kraft A").
    */
   fromPushedWorkout: boolean;
-  /** Sprint 3.4 (D2): started from one of Garmin's own suggested workouts. */
+  /**
+   * Sprint 3.4: started from one of Garmin's own daily suggestions — a
+   * workout id that is not ours and a name without volume ("Base",
+   * "Threshold"). How often the athlete follows the watch instead of the plan.
+   */
   fromGarminSuggestion: boolean;
   /** The session this activity completed, or null (raw only). */
   linkedSession: { date: string; type: string; status: string } | null;
