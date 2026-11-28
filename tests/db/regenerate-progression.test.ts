@@ -150,7 +150,7 @@ describe("regeneratePlansFromNow — run progression", () => {
   it("leaves the home prevention routine out of the layoff and shin queries", async () => {
     await regeneratePlansFromNow("u1");
     const calls = workoutFindMany.mock.calls.map((c) => c[0] as { select: Record<string, boolean>; where: { NOT?: { type: { in: string[] } } } });
-    const layoff = calls.find((c) => Object.keys(c.select).join() === "date,type")!;
+    const layoff = calls.find((c) => Object.keys(c.select).join() === "date,type,executedSession")!;
     const shin = calls.find((c) => c.select.rpe)!;
     expect(layoff.where.NOT?.type.in).toContain("mobility");
     expect(shin.where.NOT?.type.in).toContain("mobility");
@@ -277,5 +277,41 @@ describe("regeneratePlansFromNow — layoff per discipline", () => {
     const r = await regeneratePlansFromNow("u1");
     // No run ever: the global history has no gap → no ramp, as before.
     expect(r.layoffByDiscipline.run.active).toBe(false);
+  });
+});
+
+// Sprint 3.4 (#28, D1): identity within the plan week can complete a session
+// dated later in the week. It counts on the day it was run.
+describe("regeneratePlansFromNow — a session done before its planned day", () => {
+  function runHistory(extra: Record<string, unknown>) {
+    workoutFindMany.mockImplementation(async (args: { select?: Record<string, boolean> }) => {
+      const sel = args.select ?? {};
+      if (sel.durationActualMin) {
+        return [
+          { date: d("2026-10-24"), type: "long_run", durationActualMin: 40, plannedSession: { type: "long_run" } },
+          extra,
+        ];
+      }
+      if (sel.rpe) return [];
+      return [{ date: d("2026-10-20"), type: "easy_run" }, { date: d("2026-10-24"), type: "long_run" }];
+    });
+  }
+
+  it("Saturday's long run, recorded on Tuesday, lifts next week's cap", async () => {
+    runHistory({
+      date: d("2026-10-31"), type: "long_run", durationActualMin: 50, plannedSession: { type: "long_run" },
+      executedSession: { source: "garmin_auto", startTimeLocal: "2026-10-27 18:00:00" },
+    });
+    const r = await regeneratePlansFromNow("u1");
+    expect(r.progression[1]).toMatchObject({ weekStart: "2026-11-02", capMin: 55 });
+  });
+
+  it("a future-dated row without a recording does not count yet", async () => {
+    runHistory({
+      date: d("2026-10-31"), type: "long_run", durationActualMin: 50, plannedSession: { type: "long_run" },
+      executedSession: { source: "attested" },
+    });
+    const r = await regeneratePlansFromNow("u1");
+    expect(r.progression[1]).toMatchObject({ weekStart: "2026-11-02", capMin: 44 });
   });
 });

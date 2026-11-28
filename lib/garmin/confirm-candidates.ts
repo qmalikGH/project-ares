@@ -36,7 +36,7 @@ export interface ConfirmCandidate {
   /**
    * Coach, 27.11. (#28 a): the activity already sits in an unrated free run
    * the cron created. Picking it moves it to this session (the free run is
-   * deleted); offered on the same day only.
+   * deleted); offered from the same day and ±1 (D3).
    */
   fromAutoRun?: boolean;
 }
@@ -85,8 +85,11 @@ function categoryFor(discipline: OpenSessionForMatch["discipline"]): ActivityCat
  * the confirm route refuses to link it twice.
  *
  * `claimable` (coach, 27.11., #28 a): activities behind an unrated free run the
- * cron created. They are offered to RUN sessions of the same day only, even
- * though they are linked, and marked `fromAutoRun`.
+ * cron created. They are offered to RUN sessions, even though they are linked,
+ * and marked `fromAutoRun`. Sprint 3.4 D3: from the day before and after too —
+ * since the cron links every run the next morning, a run moved by a day would
+ * otherwise be out of reach for its card. Only the same day is preselected
+ * (ConfirmView).
  */
 export function matchConfirmCandidates(
   sessions: readonly OpenSessionForMatch[],
@@ -108,7 +111,7 @@ export function matchConfirmCandidates(
       })
       .filter((m) =>
         m.fromAutoRun
-          ? category === "run" && m.offset === 0
+          ? category === "run" && Math.abs(m.offset) <= 1
           : !linkedActivityIds.has(String(m.a.activityId)) && Math.abs(m.offset) <= 1,
       )
       .sort((x, y) => {

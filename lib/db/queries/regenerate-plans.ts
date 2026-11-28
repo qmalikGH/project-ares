@@ -17,6 +17,7 @@ import { db } from "@/lib/db/client";
 import { userToday } from "@/lib/date";
 import { combineShinValues, loadShinReportValues, SHIN_SIGNAL_WINDOW_DAYS } from "@/lib/db/queries/shin-signal";
 import { SAME_DAY_STRENGTH_MIN_SEC } from "@/lib/garmin/auto-import";
+import { EARLY_COMPLETION_DAYS, performedDateOf, performedTrainingDays } from "@/lib/coach-engine/performed-date";
 import {
   generateWeekRunPlan,
   thresholdLadderIndexOf,
@@ -139,18 +140,25 @@ async function loadRunHistory(
     where: {
       userId,
       status: "completed",
-      date: { gte: new Date(firstWeekStart.getTime() - lookbackDays * 86400000), lte: today0 },
+      // Sprint 3.4 (#28, D1): include sessions dated later this week that are
+      // already done; each counts on the day it was run (performedDateOf).
+      date: {
+        gte: new Date(firstWeekStart.getTime() - lookbackDays * 86400000),
+        lte: new Date(today0.getTime() + EARLY_COMPLETION_DAYS * 86400000),
+      },
     },
-    select: { date: true, type: true, durationActualMin: true, plannedSession: true },
+    select: { date: true, type: true, durationActualMin: true, plannedSession: true, executedSession: true },
   });
   const runs: CountedRun[] = [];
   const thresholds: CompletedThreshold[] = [];
   for (const w of rows) {
     if (!isRunType(w.type) || w.durationActualMin == null) continue;
-    runs.push({ date: w.date, minutes: w.durationActualMin });
+    const day = performedDateOf(w.executedSession, w.date);
+    if (day.getTime() > today0.getTime()) continue;
+    runs.push({ date: day, minutes: w.durationActualMin });
     if (w.type === "threshold_run") {
       const index = thresholdLadderIndexOf((w.plannedSession as SessionPlan | null)?.structure);
-      if (index != null) thresholds.push({ date: w.date, index });
+      if (index != null) thresholds.push({ date: day, index });
     }
   }
   // A test counts once done, however long ago — it spaces the next one.
@@ -266,17 +274,23 @@ export async function regeneratePlansFromNow(
 
   // Sprint 2.4 — Comeback ramp. Derived from the completed-session history, so
   // it activates and expires on its own; nothing to set or unset by hand.
-  const completedHistory = await db.workout.findMany({
+  const completedRows = await db.workout.findMany({
     where: {
       userId,
       status: "completed",
-      date: { gte: new Date(today0.getTime() - 180 * 86400000), lte: today0 },
+      // Sprint 3.4 (#28, D1): a session dated later this week may already be
+      // done (identity within the plan week) — it counts on the day it was run.
+      date: {
+        gte: new Date(today0.getTime() - 180 * 86400000),
+        lte: new Date(today0.getTime() + EARLY_COMPLETION_DAYS * 86400000),
+      },
       // Sprint 3.3 (A4): ticking off the home routine must not hide a layoff.
       NOT: { type: { in: [...NON_TRAINING_TYPES] } },
     },
     orderBy: { date: "asc" },
-    select: { date: true, type: true },
+    select: { date: true, type: true, executedSession: true },
   });
+  const completedHistory = performedTrainingDays(completedRows, today0);
   // Sprint 3.4 (#28, C4): one ramp per discipline — the run ramp from the gap
   // since the last run, the strength ramp from the gap since the last strength
   // session. `layoff` (the result field) reports the run ramp.

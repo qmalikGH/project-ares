@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildGarminWorkout,
+  isOurWorkoutName,
   isPushableSessionType,
   paceStringToMeterPerSec,
   type GarminStructuredWorkout,
@@ -347,5 +348,35 @@ describe("buildGarminWorkout — malformed input", () => {
     expect(buildGarminWorkout({} as never, PACES)).toBeNull();
     expect(buildGarminWorkout(null as never, PACES)).toBeNull();
     expect(buildGarminWorkout("not-a-session" as never, PACES)).toBeNull();
+  });
+});
+
+// Sprint 3.4 (#28, coach 28.11.): the export tells our workouts from Garmin's
+// daily suggestions by the name when an id was replaced before D2 existed.
+describe("isOurWorkoutName", () => {
+  it("matches the name of every workout this builder makes", () => {
+    const built = [
+      s({ type: "easy_run", durationMin: 26 }),
+      s({ type: "long_run", durationMin: 46 }),
+      s({ type: "tempo_run", durationMin: 30 }),
+      s({ type: "threshold_run", durationMin: 40, structure: { warmupMin: 10, cooldownMin: 0, workIntervals: [{ repeats: 2, durationMin: 10, restMin: 2 }] } }),
+      s({ type: "vo2max_intervals", hrTarget: { from: 185, to: 197 } }),
+      s({ type: "calibration_run", durationMin: 30 }),
+      { ...s({ type: "strength_a", hrTarget: undefined }), exercises: [] },
+      { ...s({ type: "strength_b", hrTarget: undefined }), exercises: [] },
+    ].map((session) => buildGarminWorkout(session as SessionPlan, PACES));
+    for (const w of built) {
+      expect(w, "built").not.toBeNull();
+      expect(isOurWorkoutName(w!.workoutName), w!.workoutName).toBe(true);
+      // Garmin prefixes the location on the recorded activity.
+      expect(isOurWorkoutName(`Berlin - ${w!.workoutName}`), w!.workoutName).toBe(true);
+    }
+    expect(isOurWorkoutName("Berlin - 3-km-Test")).toBe(true);
+  });
+
+  it("does not match Garmin's own suggestions or free recordings", () => {
+    for (const name of ["Berlin - Base", "Berlin - Threshold", "Base", "Recovery", "Berlin Running", "Morning Run", "", null]) {
+      expect(isOurWorkoutName(name), String(name)).toBe(false);
+    }
   });
 });

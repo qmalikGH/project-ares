@@ -159,9 +159,19 @@ describe("claimable free runs", () => {
     expect(r["w-thr"]).toEqual([expect.objectContaining({ activityId: 42, fromAutoRun: true, dayOffset: 0 })]);
   });
 
-  it("not to a card on the day before or after", () => {
-    const tue = { ...run, date: "2026-09-02" };
-    expect(matchConfirmCandidates([tue], [auto], new Set(["42"]), new Set(["42"]))).toEqual({});
+  // Sprint 3.4 D3: the cron links every run the next morning; a run moved by
+  // a day must stay reachable for its card.
+  it("also to a card on the day before or after (D3)", () => {
+    const tue = { ...run, id: "w-tue", date: "2026-09-02" };
+    const mon = { ...run, id: "w-mon", date: "2026-08-31" };
+    const r = matchConfirmCandidates([tue, mon], [auto], new Set(["42"]), new Set(["42"]));
+    expect(r["w-tue"]).toEqual([expect.objectContaining({ activityId: 42, fromAutoRun: true, dayOffset: -1 })]);
+    expect(r["w-mon"]).toEqual([expect.objectContaining({ activityId: 42, fromAutoRun: true, dayOffset: 1 })]);
+  });
+
+  it("not two days away", () => {
+    const wed = { ...run, date: "2026-09-03" };
+    expect(matchConfirmCandidates([wed], [auto], new Set(["42"]), new Set(["42"]))).toEqual({});
   });
 
   it("not to a strength card", () => {

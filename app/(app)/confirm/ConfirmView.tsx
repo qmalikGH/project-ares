@@ -233,7 +233,8 @@ export default function ConfirmView() {
       setDrafts((prev) => {
         const next = { ...prev };
         for (const [id, cands] of Object.entries(d.candidates ?? {})) {
-          const auto = cands.find((c) => c.fromAutoRun);
+          // D3: claimable from ±1 day, but only the same day is preselected.
+          const auto = cands.find((c) => c.fromAutoRun && c.dayOffset === 0);
           const cur = next[id];
           if (auto && cur && cur.garminActivityId == null && !cur.minutes) {
             next[id] = { ...cur, garminActivityId: auto.activityId };
@@ -487,7 +488,7 @@ export default function ConfirmView() {
                       {candidatesState === "unavailable" && (
                         <p className="text-xs text-muted-foreground">Garmin gerade nicht erreichbar.</p>
                       )}
-                      {cands.some((c) => c.fromAutoRun) && (
+                      {cands.some((c) => c.fromAutoRun && c.dayOffset === 0) && (
                         <p className="mb-2 text-xs text-[var(--text-secondary)]">
                           Uhr-Lauf vom selben Tag vorhanden. Er ist als freier Lauf erfasst und wird dieser
                           Einheit zugeordnet. Minuten eintippen heißt: ein zweiter Lauf.

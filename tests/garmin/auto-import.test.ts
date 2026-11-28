@@ -110,9 +110,12 @@ describe("pass 1 — identity", () => {
     expect(actUpdate).toHaveBeenCalledWith({ where: { id: run.id }, data: { workoutRefId: "w-2026-11-17-threshold_run" } });
   });
 
-  it("never matches the pushed id across days", async () => {
+  // Sprint 3.4 (#28, D1): identity holds across days within the plan week —
+  // but never across weeks.
+  it("never matches the pushed id across plan weeks", async () => {
+    // Mon 23.11. is the next week after the session's week (16.–22.11.).
     setup(
-      [activity("2026-11-18", { workoutId: "777", durationSec: 5 * 60 })],
+      [activity("2026-11-23", { workoutId: "777", durationSec: 5 * 60 })],
       [planned("2026-11-17", "threshold_run", { garminWorkoutId: "777" })],
     );
     const r = await autoImportFromStore("u", WINDOW);
@@ -384,5 +387,128 @@ describe("pass 2 for strength", () => {
     setup([activity("2026-11-17", { category: "strength", durationSec: 45 * 60 })], [planned("2026-11-16", "strength_a")]);
     const r = await autoImportFromStore("u", WINDOW);
     expect(r.imported).toEqual([]);
+  });
+});
+
+// Sprint 3.4 (#28, Nachtrag D1/D2).
+describe("pass 1b — identity within the plan week", () => {
+  it("completes an easy run started on another day of the same week", async () => {
+    setup(
+      [activity("2026-11-18", { workoutId: "777" })],
+      [planned("2026-11-16", "easy_run", { garminWorkoutId: "777" })],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ workoutId: "w-2026-11-16-easy_run", match: "identity", date: "2026-11-16" })]);
+    // The session keeps its planned date; the day it was run is in the recording.
+    expect(completedData("w-2026-11-16-easy_run").executedSession).toMatchObject({ startTimeLocal: "2026-11-18 18:00:00" });
+  });
+
+  it("completes quality too — the threshold run started a day late", async () => {
+    setup(
+      [activity("2026-11-18", { workoutId: "777", durationSec: 40 * 60 })],
+      [planned("2026-11-17", "threshold_run", { garminWorkoutId: "777" })],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ type: "threshold_run", match: "identity" })]);
+    // Completed with real minutes → the ladder credits it like any identity match.
+    expect(completedData("w-2026-11-17-threshold_run")).toMatchObject({ status: "completed", durationActualMin: 40 });
+  });
+
+  it("completes strength started on another day of the week", async () => {
+    setup(
+      [activity("2026-11-20", { workoutId: "555", category: "strength", durationSec: 3000 })],
+      [planned("2026-11-19", "strength_b", { garminWorkoutId: "555" })],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ type: "strength_b", match: "identity" })]);
+  });
+
+  it("completes a session planned later in the week and takes it off the watch", async () => {
+    const removeFromWatch = vi.fn(async () => ({ removed: true }));
+    setup(
+      [activity("2026-11-17", { workoutId: "999", durationSec: 30 * 60 })],
+      [planned("2026-11-19", "easy_run", { garminWorkoutId: "999" })],
+    );
+    const r = await autoImportFromStore("u", WINDOW, { removeFromWatch });
+    expect(r.imported).toEqual([expect.objectContaining({ workoutId: "w-2026-11-19-easy_run", match: "identity" })]);
+    expect(removeFromWatch).toHaveBeenCalledWith("w-2026-11-19-easy_run");
+    // The planned-later session is found although it lies after the window.
+    const where = workoutFindMany.mock.calls.find((c) => c[0].where.status === "planned")![0].where;
+    expect(where.date.lte.toISOString().slice(0, 10)).toBe("2026-11-29");
+  });
+
+  it("does not touch the watch for a session planned earlier", async () => {
+    const removeFromWatch = vi.fn(async () => ({ removed: true }));
+    setup(
+      [activity("2026-11-18", { workoutId: "777" })],
+      [planned("2026-11-16", "easy_run", { garminWorkoutId: "777" })],
+    );
+    await autoImportFromStore("u", WINDOW, { removeFromWatch });
+    expect(removeFromWatch).not.toHaveBeenCalled();
+  });
+
+  it("runs before pass 2: the pushed threshold wins over the same-day easy run", async () => {
+    setup(
+      [activity("2026-11-19", { workoutId: "777", durationSec: 40 * 60 })],
+      [
+        planned("2026-11-17", "threshold_run", { garminWorkoutId: "777" }),
+        planned("2026-11-19", "easy_run"),
+      ],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ type: "threshold_run", match: "identity" })]);
+    expect(completedData("w-2026-11-19-easy_run")).toBeUndefined();
+  });
+
+  it("order 1 → 1b → 2 → 3", async () => {
+    setup(
+      [
+        activity("2026-11-16", { workoutId: "111" }), // 1: same day, pushed
+        activity("2026-11-18", { workoutId: "222" }), // 1b: Tue's threshold, started Wed
+        activity("2026-11-19", { durationSec: 1500 }), // 2: Thu's easy run
+        activity("2026-11-20", { durationSec: 1500 }), // 3: free run (Fri, nothing planned)
+      ],
+      [
+        planned("2026-11-16", "easy_run", { garminWorkoutId: "111" }),
+        planned("2026-11-17", "threshold_run", { garminWorkoutId: "222" }),
+        planned("2026-11-19", "easy_run"),
+      ],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported.map((i) => `${i.date} ${i.match}`)).toEqual([
+      "2026-11-16 identity",
+      "2026-11-17 identity",
+      "2026-11-19 same_day",
+      "2026-11-20 free_run",
+    ]);
+  });
+});
+
+describe("D2 — ids a re-push replaced", () => {
+  it("an older copy of the workout still matches its session (same day)", async () => {
+    setup(
+      [activity("2026-11-16", { workoutId: "old-1" })],
+      [planned("2026-11-16", "easy_run", { garminWorkoutId: "new-2", previousGarminWorkoutIds: ["old-1"] })],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ match: "identity" })]);
+  });
+
+  it("… and within the week (1b)", async () => {
+    setup(
+      [activity("2026-11-18", { workoutId: "old-1", durationSec: 40 * 60 })],
+      [planned("2026-11-17", "threshold_run", { garminWorkoutId: "new-2", previousGarminWorkoutIds: ["old-1"] })],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ type: "threshold_run", match: "identity" })]);
+  });
+
+  it("a Garmin suggestion (an id that was never ours) stays a free run", async () => {
+    setup(
+      [activity("2026-11-18", { workoutId: "garmin-suggested", durationSec: 30 * 60 })],
+      [planned("2026-11-17", "threshold_run", { garminWorkoutId: "777" })],
+    );
+    const r = await autoImportFromStore("u", WINDOW);
+    expect(r.imported).toEqual([expect.objectContaining({ match: "free_run", type: "easy_run" })]);
   });
 });

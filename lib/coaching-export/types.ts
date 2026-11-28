@@ -22,6 +22,8 @@ export interface CoachingExport {
 
 export interface ActivityEntry {
   date: string;
+  /** Sprint 3.4 (coach 28.11.): Garmin's activity name, e.g. "Berlin - Easy Run 26min". */
+  activityName: string | null;
   startTimeLocal: string;
   /** "run" | "strength" | "other" */
   category: string;
@@ -31,8 +33,18 @@ export interface ActivityEntry {
   /** "m:ss" per km, null without distance. */
   pace: string | null;
   averageHr: number | null;
-  /** True when the activity was started from a workout pushed to the watch. */
+  /**
+   * True when the activity was started from a workout WE pushed to the watch:
+   * its id is or was one of ours (D2), or — for ids replaced before D2
+   * existed — its name follows our scheme ("Easy Run 26min", "Kraft A").
+   */
   fromPushedWorkout: boolean;
+  /**
+   * Sprint 3.4: started from one of Garmin's own daily suggestions — a
+   * workout id that is not ours and a name without volume ("Base",
+   * "Threshold"). How often the athlete follows the watch instead of the plan.
+   */
+  fromGarminSuggestion: boolean;
   /** The session this activity completed, or null (raw only). */
   linkedSession: { date: string; type: string; status: string } | null;
 }
@@ -282,6 +294,12 @@ export interface ActualSessionData {
   source?: string;
   /** Sprint 3.4: how the nightly import matched it — identity / same_day / free_run / claimed. */
   autoMatch?: string;
+  /**
+   * Sprint 3.4 (#28, D1): the day the recording was made, when a Garmin
+   * recording exists. Differs from the session's date when the pushed workout
+   * was started on another day of the plan week.
+   */
+  performedOn?: string;
   durationMin?: number;
   distanceKm?: number;
   avgPaceSecPerKm?: number | null;
