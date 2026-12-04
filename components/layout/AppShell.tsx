@@ -9,19 +9,76 @@
 // v0.9 additions:
 // - Service worker registration (production only) for app-shell offline cache
 // - IOSInstallHint nudges first-time iPhone visitors to add to home screen
+//
+// Public read-only view: a visitor gets the sync status (no sync button), a
+// "public view" line and a sign-in link instead of the bell and settings. No
+// service worker and no install hint — the visitor is not using the app.
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Settings } from "lucide-react";
+import Link from "next/link";
+import { LogIn, Settings } from "lucide-react";
 import { FloatingNav } from "./FloatingNav";
 import { GarminSyncIndicator } from "./GarminSyncIndicator";
 import { IOSInstallHint } from "./IOSInstallHint";
 import { NotificationsBell } from "./NotificationsBell";
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+function SettingsLink({ size }: { size: "sm" | "md" }) {
+  return (
+    <Link
+      href="/settings"
+      aria-label="Einstellungen"
+      className={`flex ${size === "md" ? "h-8 w-8" : "h-7 w-7"} items-center justify-center rounded-full transition-colors hover:bg-white/[0.06]`}
+      style={{ color: "var(--color-foreground-secondary)" }}
+    >
+      <Settings className="h-4 w-4" />
+    </Link>
+  );
+}
 
+function SignInLink({ compact }: { compact?: boolean }) {
+  // Icon only on phones: the full pill would run into the public-view line.
+  if (compact) {
+    return (
+      <Link
+        href="/login"
+        aria-label="Anmelden"
+        title="Anmelden"
+        className="flex h-8 w-8 items-center justify-center rounded-full border transition-colors hover:bg-white/[0.06]"
+        style={{ borderColor: "var(--color-border)", color: "var(--color-foreground-secondary)" }}
+      >
+        <LogIn className="h-3.5 w-3.5" />
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href="/login"
+      className="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-white/[0.06]"
+      style={{ borderColor: "var(--color-border)", color: "var(--color-foreground-secondary)" }}
+    >
+      <LogIn className="h-3.5 w-3.5" />
+      Anmelden
+    </Link>
+  );
+}
+
+function PublicViewNotice() {
+  return (
+    <div
+      className="mx-auto w-full max-w-lg px-6 pt-2 pb-3 pr-28 text-[11px] leading-snug sm:pr-6"
+      style={{ color: "var(--color-foreground-tertiary)" }}
+    >
+      Öffentliche Ansicht · echte Trainingsdaten, nur lesbar ·{" "}
+      <Link href="/" className="underline underline-offset-2 hover:text-[var(--color-foreground-secondary)]">
+        Über das Projekt
+      </Link>
+    </div>
+  );
+}
+
+export default function AppShell({ children, isOwner }: { children: React.ReactNode; isOwner: boolean }) {
   useEffect(() => {
     if (
+      !isOwner ||
       typeof window === "undefined" ||
       !("serviceWorker" in navigator) ||
       process.env.NODE_ENV !== "production"
@@ -31,7 +88,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     navigator.serviceWorker
       .register("/sw.js")
       .catch((e) => console.error("[sw] register failed:", e));
-  }, []);
+  }, [isOwner]);
 
   return (
     <div
@@ -51,18 +108,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           }}
         >
           <GarminSyncIndicator compact />
-          <NotificationsBell />
-          <button
-            type="button"
-            onClick={() => router.push("/settings")}
-            aria-label="Settings"
-            className="flex h-8 w-8 items-center justify-center rounded-full transition-colors"
-            style={{ color: "var(--color-foreground-secondary)" }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "rgba(255,255,255,0.06)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = ""; }}
-          >
-            <Settings className="h-4 w-4" />
-          </button>
+          {isOwner ? (
+            <>
+              <NotificationsBell />
+              <SettingsLink size="md" />
+            </>
+          ) : (
+            <SignInLink />
+          )}
         </div>
       </div>
 
@@ -72,24 +125,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Status"
       >
         <GarminSyncIndicator compact />
-        <NotificationsBell />
-        <button
-          type="button"
-          onClick={() => router.push("/settings")}
-          aria-label="Settings"
-          className="flex h-7 w-7 items-center justify-center rounded-full"
-          style={{ color: "var(--color-foreground-secondary)" }}
-        >
-          <Settings className="h-4 w-4" />
-        </button>
+        {isOwner ? (
+          <>
+            <NotificationsBell />
+            <SettingsLink size="sm" />
+          </>
+        ) : (
+          <SignInLink compact />
+        )}
       </div>
+
+      {!isOwner && <PublicViewNotice />}
 
       <div className="mx-auto w-full max-w-lg">
         {children}
       </div>
 
       <FloatingNav />
-      <IOSInstallHint />
+      {isOwner && <IOSInstallHint />}
     </div>
   );
 }

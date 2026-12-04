@@ -19,12 +19,14 @@ import { WeekStrip } from "@/components/training/WeekStrip";
 import type { Exercise } from "@/lib/coach-engine/types";
 import { exerciseDisplayName } from "@/lib/coach-engine/exercise-label";
 import { ShinWeekCard } from "@/components/today/ShinWeekCard";
+import { useIsOwner } from "@/components/layout/ViewerContext";
 import { cn } from "@/lib/utils";
 // Sprint 3.0: lifted out of this file so the confirmation screen can use the
 // same control. Local copies of severity()/SEV_* went with it.
 import { NumberSelector } from "@/components/ui/NumberSelector";
 import { getSessionColor } from "@/lib/ui/session-colors";
 import { CONFIRM_WINDOW_DAYS } from "@/lib/garmin/confirm-candidates";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 // ─────────────────────────────────────────────────────
 // Domain types
@@ -841,6 +843,7 @@ function ActionsZone({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const isOwner = useIsOwner();
 
   if (sessionType === "rest") {
     return null;
@@ -875,6 +878,9 @@ function ActionsZone({
       </p>
     );
   }
+
+  // Public view: the status above is information; starting and finishing are not.
+  if (!isOwner) return null;
 
   if (workoutState?.status === "in_progress") {
     return (
@@ -913,6 +919,7 @@ function ActionsZone({
 // ─────────────────────────────────────────────────────
 
 export default function TodayDashboard() {
+  const isOwner = useIsOwner();
   const [today, setToday] = useState<TodayResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -922,12 +929,9 @@ export default function TodayDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const t = (await fetch("/api/sessions/today").then((r) =>
-        r.json(),
-      )) as TodayResponse;
-      setToday(t);
+      setToday(await apiGet<TodayResponse>("/api/sessions/today"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unbekannter Fehler");
+      setError(loadErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -936,8 +940,7 @@ export default function TodayDashboard() {
   // Fetch today's workout state — one entry per session-type so two-a-days
   // (easy_run + strength_a) keep separate hero badges.
   const refreshWorkoutMap = useCallback(() => {
-    fetch("/api/workouts?days=1")
-      .then((r) => r.json())
+    apiGet<{ workouts?: { id: string; date: string; status: string; type: string }[] }>("/api/workouts?days=1")
       .then((data) => {
         // Use local date, not UTC — toISOString() gives UTC which is wrong
         // for Berlin after 22:00 UTC (00:00+ Berlin).
@@ -968,6 +971,8 @@ export default function TodayDashboard() {
   const [openCount, setOpenCount] = useState(0);
   const [optionalCount, setOptionalCount] = useState(0);
   useEffect(() => {
+    // Owner only: the list of sessions to confirm is not part of the public view.
+    if (!isOwner) return;
     fetch(`/api/sessions/open?days=${CONFIRM_WINDOW_DAYS}`)
       .then((r) => r.json())
       .then((d) => {
@@ -976,7 +981,7 @@ export default function TodayDashboard() {
         setOptionalCount(sessions.filter((s) => s.cohort === "garmin_auto").length);
       })
       .catch(() => {});
-  }, []);
+  }, [isOwner]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -1048,15 +1053,18 @@ export default function TodayDashboard() {
       )}
 
       {/* Awaiting morning input */}
-      {today.status === "AWAITING_MORNING_INPUT" && (
-        <MorningRitual onSubmitted={refresh} plannedSession={today.plannedSession} />
-      )}
+      {today.status === "AWAITING_MORNING_INPUT" &&
+        (isOwner ? (
+          <MorningRitual onSubmitted={refresh} plannedSession={today.plannedSession} />
+        ) : (
+          <EmptyCard title="Morgen-Check ausstehend" message="Der Plan für heute erscheint nach dem Morgen-Check." />
+        ))}
 
       {/* Ready: full dashboard — design prototype hierarchy */}
       {today.status === "READY" && (
         <>
           {/* Sprint 3.4 (#28, C1): optional, collapsed — the plan no longer waits for it. */}
-          {today.morningInputPending && (
+          {today.morningInputPending && isOwner && (
             <details className="mb-6">
               <summary className="cursor-pointer text-xs text-[var(--color-foreground-tertiary)]">
                 Morgen-Check (optional) · Erholung, Gewicht
@@ -1084,7 +1092,7 @@ export default function TodayDashboard() {
               </Link>
             </div>
           )}
-          <ShinWeekCard onReported={refresh} />
+          {isOwner && <ShinWeekCard onReported={refresh} />}
           {openCount === 0 && optionalCount > 0 && (
             <p className="mb-6 text-xs text-[var(--color-foreground-tertiary)]">
               {optionalCount} Einheit{optionalCount === 1 ? "" : "en"} von der Uhr erfasst ·{" "}
@@ -1094,7 +1102,7 @@ export default function TodayDashboard() {
             </p>
           )}
 
-          {today.week.weekNumber >= 17 && !today.macrocycleEvaluated && (
+          {isOwner && today.week.weekNumber >= 17 && !today.macrocycleEvaluated && (
             <div className="mb-6 flex items-center justify-between rounded-lg border-l-4 border-[var(--color-session-calibration)] bg-[var(--color-session-calibration)]/8 px-4 py-3">
               <div>
                 <p className="label" style={{ color: "var(--color-session-calibration)" }}>
@@ -1196,7 +1204,7 @@ export default function TodayDashboard() {
                 )}
               </p>
               <Link href="/coach" className="link">
-                Anpassen →
+                {isOwner ? "Anpassen →" : "Zum Coach →"}
               </Link>
             </div>
           </div>

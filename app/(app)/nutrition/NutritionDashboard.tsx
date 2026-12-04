@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { getSessionColor } from "@/lib/ui/session-colors";
 import type { DayType, MealSlots, DailyAdjustment } from "@/lib/nutrition/types";
 import type { ShoppingTrip } from "@/lib/nutrition/shopping-list";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 type SessionColors = ReturnType<typeof getSessionColor>;
 
@@ -82,16 +83,15 @@ export default function NutritionDashboard() {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/nutrition/today?t=${Date.now()}`)
-      .then((r) => r.json())
-      .then((d: NutritionTodayResponse) => {
+    apiGet<NutritionTodayResponse>(`/api/nutrition/today?t=${Date.now()}`)
+      .then((d) => {
         if (!active) return;
         setData(d);
         setLoading(false);
       })
       .catch((e) => {
         if (!active) return;
-        setError(e instanceof Error ? e.message : "Failed to load");
+        setError(loadErrorMessage(e));
         setLoading(false);
       });
     return () => {

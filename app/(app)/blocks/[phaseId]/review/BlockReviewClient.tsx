@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useIsOwner } from "@/components/layout/ViewerContext";
 
 interface ReviewResponse {
   status: string;
-  blockReviewId?: string;
+  blockReviewId?: string | null;
+  /** GET only: when the stored review (and its AI summary) was written. */
+  reviewedAt?: string | null;
   decision?: { decision: string; nextPhase?: string | null; extendByWeeks?: number; reduceIntensityFraction?: number; deferByWeeks?: number };
   reviewInput?: {
     performanceMarkerMet: boolean;
@@ -65,10 +68,31 @@ const DECISION_LABELS: Record<string, { label: string; color: string }> = {
 };
 
 export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
+  const isOwner = useIsOwner();
   const [data, setData] = useState<ReviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Read the review without side effects: engine aggregation + stored AI summary.
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/coach/block-review?phaseId=${encodeURIComponent(phaseId)}`);
+      const d = (await res.json()) as ReviewResponse;
+      if (!res.ok) throw new Error(d.status ?? `HTTP ${res.status}`);
+      setData(d);
+      // First visit by the owner: nothing stored yet → evaluate once, as the
+      // page always did. Later visits only read; "Neu auswerten" re-runs it.
+      if (isOwner && d.status === "ok" && !d.blockReviewId) await generate();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Laden fehlgeschlagen");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Owner only: re-run the evaluation with the AI narration and store it.
   async function generate() {
     setLoading(true);
     setError(null);
@@ -82,14 +106,14 @@ export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
       if (!res.ok) throw new Error(d.status ?? `HTTP ${res.status}`);
       setData(d);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      setError(e instanceof Error ? e.message : "Auswertung fehlgeschlagen");
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    generate();
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -106,7 +130,7 @@ export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
       {loading && !data && <p className="text-muted-foreground">Engine wertet aus…</p>}
       {error && <p className="text-destructive">{error}</p>}
 
-      <TestResultRecorder phaseId={phaseId} onRecorded={generate} />
+      {isOwner && <TestResultRecorder phaseId={phaseId} onRecorded={generate} />}
 
       {data?.reviewInput && data.decision && (
         <>
@@ -154,7 +178,7 @@ export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
                 {data.unloggedStrengthSessions.total === 1 ? "" : "s"} ohne geloggte Arbeitssätze
               </span>{" "}
               ({Object.entries(data.unloggedStrengthSessions.byType).map(([t, n]) => `${t}: ${n}`).join(", ")})
-              {" "}— die TM-Vorschläge basieren auf Teildaten. Diese Sessions zählen nicht als „clean".
+              {" "}— die TM-Vorschläge basieren auf Teildaten. Diese Sessions zählen nicht als „clean“.
             </section>
           )}
 
@@ -178,12 +202,21 @@ export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
           })()}
 
           {data.tmProposals && data.tmProposals.length > 0 && (
-            <TmProposalsSection phaseId={phaseId} proposals={data.tmProposals} />
+            <TmProposalsSection phaseId={phaseId} proposals={data.tmProposals} readOnly={!isOwner} />
           )}
 
-          <Button onClick={generate} variant="outline" disabled={loading}>
-            {loading ? "Lade…" : "Neu auswerten"}
-          </Button>
+          {data.reviewedAt && (
+            <p className="text-xs text-muted-foreground">
+              Coach-Auswertung vom{" "}
+              {new Date(data.reviewedAt).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })}
+            </p>
+          )}
+
+          {isOwner && (
+            <Button onClick={generate} variant="outline" disabled={loading}>
+              {loading ? "Lade…" : "Neu auswerten"}
+            </Button>
+          )}
         </>
       )}
 
@@ -211,9 +244,12 @@ const TM_REASON_LABELS: Record<TmProposal["reason"], string> = {
 function TmProposalsSection({
   phaseId,
   proposals,
+  readOnly,
 }: {
   phaseId: string;
   proposals: TmProposal[];
+  /** Public view: show the proposals, no selection, no confirm. */
+  readOnly: boolean;
 }) {
   const actionable = proposals.filter((p) => p.actionable);
   const holds = proposals.filter((p) => !p.actionable);
@@ -260,7 +296,7 @@ function TmProposalsSection({
       setApplied(d.applied ?? []);
       setRegenerated(d.regenerated ?? 0);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -312,13 +348,15 @@ function TmProposalsSection({
                   key={p.exerciseName}
                   className="flex items-center gap-3 rounded-md border bg-background px-3 py-2"
                 >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(p.exerciseName)}
-                    onChange={() => toggle(p.exerciseName)}
-                    disabled={busy}
-                    className="size-4"
-                  />
+                  {!readOnly && (
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.exerciseName)}
+                      onChange={() => toggle(p.exerciseName)}
+                      disabled={busy}
+                      className="size-4"
+                    />
+                  )}
                   <div className="flex-1">
                     <div className="text-sm font-medium">{p.exerciseName}</div>
                     <div className="text-xs text-muted-foreground">
@@ -362,7 +400,7 @@ function TmProposalsSection({
 
           {err && <p className="text-sm text-destructive">{err}</p>}
 
-          {actionable.length > 0 && (
+          {actionable.length > 0 && !readOnly && (
             <div className="flex justify-end">
               <Button onClick={confirm} size="sm" disabled={busy || selected.size === 0}>
                 {busy
@@ -466,7 +504,7 @@ function TestResultRecorder({
       setResult(data);
       onRecorded();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }

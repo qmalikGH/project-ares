@@ -10,6 +10,7 @@ import {
 } from "@/components/training/shared";
 import { StatsSubNav } from "@/components/layout/StatsSubNav";
 import { getSessionColor } from "@/lib/ui/session-colors";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 type WorkoutItem = {
   id: string;
@@ -59,11 +60,9 @@ export default function HistoryView() {
         type: typeFilter,
         status: statusFilter,
       });
-      const r = await fetch(`/api/history?${params.toString()}`);
-      const d = (await r.json()) as HistoryResponse;
-      setData(d);
+      setData(await apiGet<HistoryResponse>(`/api/history?${params.toString()}`));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      setError(loadErrorMessage(e));
     }
   }, [page, typeFilter, statusFilter]);
 

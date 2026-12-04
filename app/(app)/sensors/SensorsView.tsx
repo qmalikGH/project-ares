@@ -16,6 +16,7 @@ import {
 } from "recharts";
 import { Card } from "@/components/training/shared";
 import { StatsSubNav } from "@/components/layout/StatsSubNav";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 // ============================================
 // Types
@@ -92,10 +93,9 @@ export default function SensorsView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/sensors/insights")
-      .then((r) => r.json())
-      .then((d) => setData(d as SensorsResponse))
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed"));
+    apiGet<SensorsResponse>("/api/sensors/insights")
+      .then(setData)
+      .catch((e) => setError(loadErrorMessage(e)));
   }, []);
 
   if (error)

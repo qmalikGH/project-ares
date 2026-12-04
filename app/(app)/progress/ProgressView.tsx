@@ -14,6 +14,8 @@ import {
 } from "recharts";
 import { Card } from "@/components/training/shared";
 import { StatsSubNav } from "@/components/layout/StatsSubNav";
+import { useIsOwner } from "@/components/layout/ViewerContext";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 type GoalProgress = {
   primaryType: string;
@@ -118,10 +120,9 @@ export default function ProgressView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/progress")
-      .then((r) => r.json())
-      .then((d) => setData(d as Response))
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed"));
+    apiGet<Response>("/api/progress")
+      .then(setData)
+      .catch((e) => setError(loadErrorMessage(e)));
   }, []);
 
   if (error) {
@@ -561,8 +562,9 @@ function RelativeStrengthSection() {
   const [weightKg, setWeightKg] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch("/api/progress/strength")
-      .then((r) => r.json())
+    apiGet<{ status: string; exercises?: { name: string; currentRM: number | null }[]; currentWeightKg?: number | null }>(
+      "/api/progress/strength",
+    )
       .then((d) => {
         if (d.status === "ok") {
           setExercises(d.exercises ?? []);
@@ -1117,6 +1119,7 @@ function VdotCalibrationStatus({
   drift: PaceDrift | null;
   effectiveVdot: number;
 }) {
+  const isOwner = useIsOwner();
   // Hide entirely when there's no signal yet (< 3 Easy Runs).
   if (!drift || (!drift.hasDrift && drift.affectedSessions === 0)) {
     return null;
@@ -1163,17 +1166,19 @@ function VdotCalibrationStatus({
         <Metric label="Ø Pace-Δ" value={`${(drift.paceDeviation * 100).toFixed(1)}%`} />
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={`/settings?vdotPrefill=${suggestedVdot}`}
-          className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          VDOT auf {suggestedVdot} anpassen
-        </Link>
-        <span className="text-[11px] text-muted-foreground self-center">
-          Override öffnet sich mit pre-fillet Wert. Engine wendet erst nach Bestätigung an.
-        </span>
-      </div>
+      {isOwner && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href={`/settings?vdotPrefill=${suggestedVdot}`}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            VDOT auf {suggestedVdot} anpassen
+          </Link>
+          <span className="text-[11px] text-muted-foreground self-center">
+            Override öffnet sich mit pre-fillet Wert. Engine wendet erst nach Bestätigung an.
+          </span>
+        </div>
+      )}
     </Card>
   );
 }
