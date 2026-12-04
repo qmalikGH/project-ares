@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { redactWorkoutForVisitor } from "@/lib/auth/redact";
+import { publicGet } from "@/lib/auth/viewer";
 import { dayKey } from "@/lib/db/queries/sensors";
 import { userTodayDynamic } from "@/lib/date";
 import type { SessionPlan } from "@/lib/coach-engine/types";
@@ -21,12 +22,8 @@ function workoutPriority(w: {
   return score;
 }
 
-export async function GET(
-  _req: Request,
-  ctx: { params: Promise<{ date: string }> },
-) {
+export const GET = publicGet<{ params: Promise<{ date: string }> }>(async (_req, { userId, isOwner }, ctx) => {
   const { date } = await ctx.params;
-  const userId = await getCurrentUserId();
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return NextResponse.json({ error: "invalid date format" }, { status: 400 });
@@ -103,7 +100,7 @@ export async function GET(
     status: "ok",
     date,
     position,
-    workouts: workouts.map((w) => ({
+    workouts: workouts.map((w) => (isOwner ? w : redactWorkoutForVisitor(w))).map((w) => ({
       id: w.id,
       type: w.type,
       status: w.status,
@@ -138,4 +135,4 @@ export async function GET(
         }
       : null,
   });
-}
+});

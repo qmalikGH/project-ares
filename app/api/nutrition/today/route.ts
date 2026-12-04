@@ -4,7 +4,7 @@
 
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 import { userTodayDynamic } from "@/lib/date";
 import { dayKey } from "@/lib/db/queries/sensors";
 import { getDayType, INITIAL_TARGETS } from "@/lib/nutrition/day-type";
@@ -85,7 +85,7 @@ interface NutritionTodayResponse {
 
 const DAY_NAMES = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
-export async function GET() {
+export const GET = publicGet(async (_req, { userId: viewerUserId, isOwner }) => {
   // Resilient against missing DB (preview deploys, ephemeral builds, DB
   // outages): every DB call is wrapped, and a template-based response is
   // returned when any of them fail. This keeps the UI reviewable even
@@ -94,12 +94,7 @@ export async function GET() {
   const dayType = getDayType(today);
   const todayWeekday = today.getUTCDay();
 
-  let userId: string | null = null;
-  try {
-    userId = await getCurrentUserId();
-  } catch {
-    userId = null;
-  }
+  const userId: string | null = viewerUserId;
 
   const todayKey = dayKey(today);
 
@@ -117,9 +112,10 @@ export async function GET() {
     activePlan = null;
   }
 
-  // 1b. Integrity check — auto-repair missing DayTypeConfigs / ComputedMealSlots
+  // 1b. Integrity check — auto-repair missing DayTypeConfigs / ComputedMealSlots.
+  // Public view: a repair is a write, so only the owner's request runs it.
   try {
-    if (activePlan) {
+    if (activePlan && isOwner) {
       await ensureNutritionIntegrity(activePlan.id);
     }
   } catch {
@@ -281,4 +277,4 @@ export async function GET() {
   return NextResponse.json(body, {
     headers: { "Cache-Control": "no-store, max-age=0" },
   });
-}
+});

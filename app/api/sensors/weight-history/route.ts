@@ -4,10 +4,9 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 
-export async function GET(req: Request) {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (req, { userId }) => {
   const url = new URL(req.url);
   const days = Math.min(365, Math.max(7, Number(url.searchParams.get("days")) || 90));
 
@@ -67,4 +66,4 @@ export async function GET(req: Request) {
     weeklyRateKg,
     weeklyRatePct,
   });
-}
+});

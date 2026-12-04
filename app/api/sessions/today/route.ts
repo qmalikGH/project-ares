@@ -3,7 +3,7 @@
 // This endpoint is the central engine integration point — see CLAUDE.md Rule 6 (Modulator never bypassed).
 import { NextResponse } from "next/server";
 
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 import { modulateSession } from "@/lib/coach-engine/session-modulator";
 import type { SessionPlan } from "@/lib/coach-engine/types";
 
@@ -17,8 +17,7 @@ import { getLastNonDeloadLog } from "@/lib/db/queries/exercise-log";
 import { progressionModeFor } from "@/lib/coach-engine/strength-coach/progression-mode";
 import { userTodayDynamic } from "@/lib/date";
 
-export async function GET() {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (_req, { userId, isOwner }) => {
   // User's calendar date (cookie-based when set, else USER_TIMEZONE env).
   const today = await userTodayDynamic();
 
@@ -113,7 +112,8 @@ export async function GET() {
   // 5. Cache computed scores back to today's row (best-effort, non-blocking from caller's perspective).
   // Sprint 3.4: no row yet (no sync, no input) → nothing to cache into. The
   // knee score is only cached from a real morning input.
-  if (sensorRowId) await import("@/lib/db/client").then(async ({ db }) => {
+  // Public view: a visitor's GET writes nothing; the owner's next load caches.
+  if (sensorRowId && isOwner) await import("@/lib/db/client").then(async ({ db }) => {
     await db.dailySensorData.update({
       where: { id: sensorRowId },
       data: {
@@ -150,4 +150,4 @@ export async function GET() {
     // Sprint v0.15: body weight for ×BW display
     currentWeightKg,
   });
-}
+});

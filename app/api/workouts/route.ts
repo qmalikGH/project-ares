@@ -3,11 +3,10 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 import { userToday } from "@/lib/date";
 
-export async function GET(req: Request) {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (req, { userId }) => {
   const url = new URL(req.url);
   const days = Math.min(Math.max(Number.parseInt(url.searchParams.get("days") ?? "7", 10), 1), 90);
 
@@ -29,4 +28,4 @@ export async function GET(req: Request) {
   });
 
   return NextResponse.json({ workouts });
-}
+});

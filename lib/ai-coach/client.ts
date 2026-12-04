@@ -11,6 +11,8 @@ import { parse as parseEnv } from "dotenv";
 import path from "node:path";
 import fs from "node:fs";
 
+import { assertNotVisitor } from "@/lib/auth/visitor-context";
+
 let envSideLoaded = false;
 function ensureEnvLoaded() {
   if (envSideLoaded) return;
@@ -41,6 +43,8 @@ declare global {
  * Next.js's env-var loading and produce "Could not resolve authentication method".
  */
 export function getAnthropic(): Anthropic {
+  // Public read-only view: a visitor's request never causes a paid AI call.
+  assertNotVisitor("Anthropic API");
   if (!globalThis.__anthropic) {
     ensureEnvLoaded();
     const apiKey = process.env.ANTHROPIC_API_KEY;

@@ -561,7 +561,7 @@ function RelativeStrengthSection() {
   const [weightKg, setWeightKg] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch("/api/settings/exercise-max")
+    fetch("/api/progress/strength")
       .then((r) => r.json())
       .then((d) => {
         if (d.status === "ok") {

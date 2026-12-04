@@ -4,15 +4,15 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { redactWorkoutForVisitor } from "@/lib/auth/redact";
+import { publicGet } from "@/lib/auth/viewer";
 import { userToday } from "@/lib/date";
 import {
   RUN_SESSION_TYPES,
   STRENGTH_SESSION_TYPES,
 } from "@/lib/db/queries/progress-helpers";
 
-export async function GET(req: Request) {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (req, { userId, isOwner }) => {
   const url = new URL(req.url);
 
   const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10));
@@ -79,7 +79,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     status: "ok",
-    workouts: workouts.map((w) => {
+    workouts: workouts.map((w) => (isOwner ? w : redactWorkoutForVisitor(w))).map((w) => {
       const sensor = sensorByDateMs.get(w.date.getTime());
       const userMorning = sensor?.userMorning as
         | { morningStiffness?: number; stairsScore?: number }
@@ -118,4 +118,4 @@ export async function GET(req: Request) {
       thisWeekStrengthCount: strengthCount,
     },
   });
-}
+});

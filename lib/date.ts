@@ -13,6 +13,7 @@
 
 import { cookies } from "next/headers";
 
+import { isVisitorContext } from "@/lib/auth/visitor-context";
 import { db } from "@/lib/db/client";
 
 const ENV_TZ = process.env.USER_TIMEZONE ?? "Europe/Berlin";
@@ -54,6 +55,9 @@ export function userTodayInTz(tz: string): Date {
  * throws and we fall back silently.
  */
 export async function getUserTimezone(): Promise<string> {
+  // Public read-only view: a visitor sees the athlete's "today", not one
+  // shifted into the visitor's own timezone.
+  if (isVisitorContext()) return ENV_TZ;
   try {
     const c = await cookies();
     const v = c.get(USER_TZ_COOKIE)?.value;
@@ -71,12 +75,15 @@ export async function getUserTimezone(): Promise<string> {
  * stored timezone for the given userId before defaulting to env.
  */
 export async function getUserTimezoneForUser(userId: string): Promise<string> {
-  try {
-    const c = await cookies();
-    const v = c.get(USER_TZ_COOKIE)?.value;
-    if (isValidIana(v)) return v;
-  } catch {
-    // No request context — fall through to DB lookup.
+  // A visitor's cookie is theirs, not the athlete's: skip it.
+  if (!isVisitorContext()) {
+    try {
+      const c = await cookies();
+      const v = c.get(USER_TZ_COOKIE)?.value;
+      if (isValidIana(v)) return v;
+    } catch {
+      // No request context — fall through to DB lookup.
+    }
   }
   try {
     const settings = await db.userSettings.findUnique({
