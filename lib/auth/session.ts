@@ -1,12 +1,12 @@
 // Stateless session cookie (Sprint 2.5).
 //
-// WHY NOT next-auth: it is a direct dependency (5.0.0-beta.31) and it declares
-// Next 16 as a supported peer, but it predates Next 16's rename of
-// `middleware.ts` → `proxy.ts` and still documents/export-shapes around the old
-// convention. For a single-user app with one password, the stateless-session
-// pattern from the official Next 16 auth guide is ~100 lines, edge-compatible,
-// and has no beta surface. Swapping to next-auth later means replacing this
-// module and `proxy.ts` — nothing else imports the internals.
+// WHY NOT next-auth: the version that used to sit unused in package.json
+// (5.0.0-beta.31, since removed) predates Next 16's rename of `middleware.ts`
+// → `proxy.ts` and still documents/export-shapes around the old convention.
+// For a single-user app with one password, the stateless-session pattern from
+// the official Next 16 auth guide is ~100 lines, edge-compatible, and has no
+// beta surface. Swapping to next-auth later means replacing this module and
+// `proxy.ts` — nothing else imports the internals.
 //
 // This module must stay EDGE-SAFE: it is imported by proxy.ts. `jose` is; the
 // node:crypto password check deliberately lives in ./password.ts instead.

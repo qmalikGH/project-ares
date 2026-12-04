@@ -19,9 +19,9 @@ async function main() {
   console.log("DailyNutritionLog today:", log ? {
     dayType: log.dayType,
     calorieTarget: log.calorieTarget,
-    proteinG: (log as any).proteinG,
-    carbsG: (log as any).carbsG,
-    fatG: (log as any).fatG,
+    proteinG: (log as Record<string, unknown>).proteinG,
+    carbsG: (log as Record<string, unknown>).carbsG,
+    fatG: (log as Record<string, unknown>).fatG,
     adjustment: log.adjustment,
   } : "(none)");
 

@@ -13,11 +13,12 @@ async function main() {
   console.log("DayPlan long_run keys:", Object.keys(dp ?? {}));
   console.log("\nlong_run targets:", { calorieTarget: dp?.calorieTarget, proteinG: dp?.proteinG, carbsG: dp?.carbsG, fatG: dp?.fatG });
 
-  const slots = (dp as any)?.slots;
+  const slots = dp?.slots;
   if (slots) {
     console.log("\nDayPlan.slots JSON:");
     let kcal = 0, p = 0, c = 0, f = 0;
-    for (const [name, val] of Object.entries(slots as Record<string, any>)) {
+    type SlotItem = { kcal?: number; protein?: number; carbs?: number; fat?: number };
+    for (const [name, val] of Object.entries(slots as Record<string, { items?: SlotItem[] } | null>)) {
       const items = val?.items ?? [];
       let sk = 0, sp = 0, sc = 0, sf = 0;
       for (const item of items) {
