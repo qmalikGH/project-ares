@@ -8,7 +8,9 @@
 //     run and strength engines (as in /api/onboarding/complete);
 //   - watch data goes through the real Garmin writer (persistGarminSync);
 //   - recorded activities go through the real auto-import (identity match on
-//     the pushed workout id, plus one unplanned "free run");
+//     the pushed workout id, plus one unplanned "free run"); four weeks of
+//     base running before the plan arrive the same way, as free runs, so the
+//     load model has a chronic baseline from day one;
 //   - readiness, load (ACWR) and knee status per day come from the same
 //     engine functions /api/sessions/today uses, anchored on each day.
 // Only the raw inputs (wellness, runs, sets) are generated, from a fixed seed.
@@ -38,6 +40,7 @@ import { dailyLoadsFrom, rowsToKneeLogs, rowsToSensorInputs } from "@/lib/db/que
 import { persistGarminSync } from "@/lib/garmin/persist";
 import type { SyncResult } from "@/lib/garmin/sync";
 import { autoImportFromStore } from "@/lib/garmin/auto-import";
+import { computeBlockReview, findReviewPhase } from "@/lib/db/queries/block-review";
 import {
   buildExerciseLogRows,
   replaceExerciseLogsForWorkout,
@@ -67,6 +70,15 @@ const DAY = 86400000;
 /** Today falls in the last (deload) week of block 3: two blocks are reviewed. */
 const WEEKS_OF_HISTORY = 11;
 const QUALITY = new Set(["threshold_run", "vo2max_intervals", "time_trial_5k", "calibration_run"]);
+/** Base running before the macrocycle: weeks, then [weekday from Monday, minutes]. */
+const PRE_PLAN_WEEKS = 4;
+const PRE_PLAN_RUNS: ReadonlyArray<readonly [number, number]> = [
+  [1, 45],
+  [2, 40],
+  [3, 50],
+  [5, 40],
+  [6, 75],
+];
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
@@ -400,11 +412,59 @@ async function main() {
       },
     });
   }
-  const imported = await autoImportFromStore(userId, { from: start, to: addDays(today, -1) }, { today });
+  // Before the plan: the athlete did not start from zero. Four weeks of base
+  // running give the load model a chronic baseline, so the ACWR means
+  // something from the first day of block 1 instead of sitting at the
+  // inflated cold-start ratio (BASELINE_BUILDING) for two weeks. A separate
+  // random stream keeps everything generated above unchanged.
+  const preRng = createRng(RNG_SEED + 1);
+  const preStart = addDays(start, -7 * PRE_PLAN_WEEKS);
+  for (let week = 0; week < PRE_PLAN_WEEKS; week++) {
+    for (const [weekday, minutes] of PRE_PLAN_RUNS) {
+      const day = addDays(preStart, 7 * week + weekday);
+      const run = runActivity(
+        preRng,
+        { date: day, type: weekday === 6 ? "long_run" : "easy_run", durationMin: minutes } as SessionPlan,
+        0,
+      );
+      const startLocal = localStamp(day, 18, preRng.int(0, 45));
+      await db.garminActivity.create({
+        data: {
+          userId,
+          activityId: String(21_000_000_000 + activityCounter++),
+          activityName: weekday === 6 ? "Langer Lauf" : "Laufen",
+          startTimeLocal: startLocal,
+          localDate: day,
+          startTimeGMT: new Date(`${startLocal.replace(" ", "T")}.000Z`),
+          category: "run",
+          garminType: "running",
+          durationSec: run.durationSec,
+          distanceM: run.distanceM,
+          averageHr: run.averageHr,
+          maxHr: run.maxHr,
+          averagePaceSecPerKm: run.averagePaceSecPerKm,
+          elevationGainM: run.elevationGainM,
+          calories: run.calories,
+          splits: run.splits as unknown as Prisma.InputJsonValue,
+          hrZones: run.hrZones as unknown as Prisma.InputJsonValue,
+          raw: { synthetic: true },
+          detailFetchedAt: new Date(day.getTime() + 20 * 3600 * 1000),
+        },
+      });
+    }
+  }
+  const imported = await autoImportFromStore(userId, { from: preStart, to: addDays(today, -1) }, { today });
   if (imported.errors.length > 0) console.warn("[seed] import errors:", imported.errors);
   console.log(
     `[seed] activities: ${activityCounter}, imported ${imported.imported.length}, raw ${imported.rawOnly.length}, skipped sessions ${skipped}`,
   );
+  // The pre-plan runs were rated afterwards, like any session the athlete
+  // confirms; the free run inside the plan stays unrated (auto-import only).
+  const prePlanRuns = await db.workout.findMany({ where: { userId, date: { lt: start } } });
+  for (const w of prePlanRuns) {
+    const minutes = w.durationActualMin ?? 0;
+    await db.workout.update({ where: { id: w.id }, data: { rpe: minutes >= 60 ? 6 : preRng.int(4, 5) } });
+  }
 
   // ── What the athlete confirmed afterwards (RPE, sets, shin) ──────────────
   // The two most recent sessions stay unrated, as they would in real life.
@@ -514,37 +574,30 @@ async function main() {
     const phase = macroPlan.phases[blockNumber - 1];
     const from = phase.startDate;
     const to = phase.plannedEndDate;
+    // The figures come from the same function the review page calls
+    // (GET /api/coach/block-review), so the stored summary quotes exactly
+    // what the page shows next to it.
+    const reviewPhase = await findReviewPhase(userId, phaseIds[blockNumber]);
+    if (!reviewPhase) throw new Error(`[seed] phase of block ${blockNumber} not found`);
+    const { reviewInput } = await computeBlockReview(userId, reviewPhase);
     const sessions = await db.workout.findMany({ where: { userId, date: { gte: from, lt: to } } });
-    const plannedOnly = sessions.filter((s) => !(s.plannedSession as { unplanned?: boolean }).unplanned);
+    const plannedOnly = sessions.filter(
+      (s) => s.type !== "mobility" && !(s.plannedSession as { unplanned?: boolean }).unplanned,
+    );
     const done = plannedOnly.filter((s) => s.status === "completed").length;
-    const missed = plannedOnly.filter((s) => s.status === "skipped").length;
-    const sensors = await db.dailySensorData.findMany({ where: { userId, date: { gte: from, lt: to } } });
-    const readinessValues = sensors.map((s) => s.readinessScore).filter((v): v is number => v !== null);
-    // Cold-start days carry an inflated ratio (the engine labels them
-    // BASELINE_BUILDING); they say nothing about the block.
-    const acwrValues = sensors
-      .map((s) => s.loadMetrics as { acwrRolling?: number | null; band?: string } | null)
-      .filter((m) => m?.band && m.band !== "BASELINE_BUILDING")
-      .map((m) => m?.acwrRolling ?? null)
-      .filter((v): v is number => typeof v === "number" && v > 0);
-    const tid = { z1: 0, z2: 0, z3: 0 };
-    for (const s of sessions) {
-      const p = (s.executedSession as { polarizedTID?: { z1Sec: number; z2Sec: number; z3Sec: number } } | null)
-        ?.polarizedTID;
-      if (p) {
-        tid.z1 += p.z1Sec;
-        tid.z2 += p.z2Sec;
-        tid.z3 += p.z3Sec;
-      }
-    }
-    const tidTotal = tid.z1 + tid.z2 + tid.z3 || 1;
-    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
     const review = SEED_BLOCK_REVIEWS[blockNumber];
+    const missed = reviewInput.missedSessionsCount;
     const stats = {
       adherence: Math.round((100 * done) / Math.max(1, done + missed)),
-      readiness: Math.round(avg(readinessValues)),
-      acwr: avg(acwrValues).toFixed(2).replace(".", ","),
+      readiness: reviewInput.averageReadiness,
+      acwr: reviewInput.averageACWR.toFixed(2).replace(".", ","),
       missed,
+      missedSentence:
+        missed === 0
+          ? "Keine geplante Einheit fiel aus."
+          : missed === 1
+            ? "Eine geplante Einheit fiel aus."
+            : `${missed} geplante Einheiten fielen aus.`,
     };
     const row = await db.blockReview.create({
       data: {
@@ -553,14 +606,10 @@ async function main() {
           target: { vdot: phase.vdotTarget },
           achieved: { vdot: review.achievedVdot, time: review.achievedTime },
         },
-        actualTID: {
-          z1: Math.round((100 * tid.z1) / tidTotal),
-          z2: Math.round((100 * tid.z2) / tidTotal),
-          z3: Math.round((100 * tid.z3) / tidTotal),
-        },
-        averageACWR: Number(avg(acwrValues).toFixed(2)),
-        averageReadiness: stats.readiness,
-        kneeScoreTrend: "stable",
+        actualTID: reviewInput.actualTID,
+        averageACWR: reviewInput.averageACWR,
+        averageReadiness: reviewInput.averageReadiness,
+        kneeScoreTrend: reviewInput.kneeScoreTrend,
         missedSessionsCount: missed,
         decision: "PROCEED",
         decisionRationale: review.rationale,
@@ -576,6 +625,12 @@ async function main() {
       },
     });
   }
+  // At the block-2 review the athlete checked the 1RM estimates again, so the
+  // review page does not flag them as stale.
+  await db.userSettings.update({
+    where: { userId },
+    data: { exerciseMaxUpdatedAt: macroPlan.phases[1].plannedEndDate },
+  });
 
   // ── Shin check-ins, notifications, coach conversations ───────────────────
   for (let d = start; d.getTime() < today.getTime(); d = addDays(d, 7)) {

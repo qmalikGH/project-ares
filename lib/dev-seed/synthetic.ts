@@ -30,6 +30,7 @@ export const SEED_ATHLETE = {
     "Step-ups": 40,
     "Farmer's Carry": 40,
     "Barbell Row": 75,
+    "Hip Thrust": 100,
   } as Record<string, number>,
   /** Fixed working loads for accessories without a %-prescription. */
   accessoryLoads: {

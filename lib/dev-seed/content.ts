@@ -61,7 +61,7 @@ export const SEED_BLOCK_REVIEWS: Record<
     testName: "5k Tempo Test",
     rationale: "VDOT +1 im Test bestätigt, Readiness stabil, keine Beschwerden. Weiter mit Block 3.",
     aiSummary:
-      "Der 5-km-Test in 23:20 entspricht VDOT 43 – ein Punkt mehr als nach Block 1 und im Rahmen des Plan-Ziels. Die Schwellen-Einheiten wurden zuverlässig absolviert, die Readiness lag im Mittel bei {readiness}. {missed} geplante Einheit(en) fielen aus; die Belastung blieb trotzdem im sicheren Bereich. Empfehlung: Block 3 mit erhöhtem Schwellenanteil, neue Paces aus VDOT 43.",
+      "Der 5-km-Test in 23:20 entspricht VDOT 43 – ein Punkt mehr als nach Block 1 und im Rahmen des Plan-Ziels. Die Schwellen-Einheiten wurden zuverlässig absolviert, die Readiness lag im Mittel bei {readiness}. {missedSentence} Die Belastung blieb im sicheren Bereich (ACWR im Mittel {acwr}). Empfehlung: Block 3 mit erhöhtem Schwellenanteil, neue Paces aus VDOT 43.",
   },
 };
 
