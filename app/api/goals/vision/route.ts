@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { db } from "@/lib/db/client";
 import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 
 const VisionBodySchema = z.object({
   targets: z.record(z.string(), z.union([z.string(), z.number()])),
@@ -12,9 +13,7 @@ const VisionBodySchema = z.object({
   notes: z.string().optional(),
 });
 
-export async function GET() {
-  const userId = await getCurrentUserId();
-
+export const GET = publicGet(async (_req, { userId }) => {
   const vision = await db.vision.findFirst({
     where: { userId, status: "active" },
     include: { annualGoals: { where: { status: "active" } } },
@@ -26,7 +25,7 @@ export async function GET() {
   }
 
   return NextResponse.json({ status: "ok", vision });
-}
+});
 
 export async function POST(req: Request) {
   const userId = await getCurrentUserId();

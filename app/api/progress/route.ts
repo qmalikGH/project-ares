@@ -2,7 +2,7 @@
 // Aggregated read-only data for the /progress page.
 import { NextResponse } from "next/server";
 
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 import { userToday } from "@/lib/date";
 import {
   getAdherenceStats,
@@ -19,8 +19,7 @@ import {
 } from "@/lib/db/queries/progress";
 import { getEffectiveVdot } from "@/lib/db/queries/settings";
 
-export async function GET() {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (_req, { userId }) => {
   const today = userToday();
 
   // Load macrocycle once, reuse for block-related queries
@@ -78,4 +77,4 @@ export async function GET() {
     phases,
     allBlockWeeks,
   });
-}
+});

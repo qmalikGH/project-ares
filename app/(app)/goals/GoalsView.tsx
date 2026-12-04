@@ -7,6 +7,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/training/shared";
+import { useIsOwner } from "@/components/layout/ViewerContext";
+import { apiGet } from "@/lib/api-get";
 
 // ============================================
 // Types (matching API responses)
@@ -116,6 +118,7 @@ const DEFAULT_ANNUAL_TARGETS: GoalDims = {
 
 export default function GoalsView() {
   const router = useRouter();
+  const isOwner = useIsOwner();
   const [vision, setVision] = React.useState<VisionData | null>(null);
   const [annualGoal, setAnnualGoal] = React.useState<AnnualGoalData | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -129,21 +132,22 @@ export default function GoalsView() {
   React.useEffect(() => {
     async function load() {
       try {
-        const [vRes, aRes] = await Promise.all([
-          fetch("/api/goals/vision"),
-          fetch("/api/goals/annual"),
+        const [vData, aData] = await Promise.all([
+          apiGet<{ vision: VisionData | null }>("/api/goals/vision"),
+          apiGet<{ annualGoal: AnnualGoalData | null }>("/api/goals/annual"),
         ]);
-        const vData = await vRes.json();
-        const aData = await aRes.json();
         setVision(vData.vision ?? null);
         setAnnualGoal(aData.annualGoal ?? null);
-        if (!vData.vision) setSetupStep(1);
+        // Setup is the owner's; a visitor sees what exists.
+        if (!vData.vision && isOwner) setSetupStep(1);
+      } catch {
+        // Show what is there; never start the setup flow because a load failed.
       } finally {
         setLoading(false);
       }
     }
     load();
-  }, []);
+  }, [isOwner]);
 
   // ─── Setup flow handlers ──────────────���──
 
@@ -297,6 +301,13 @@ export default function GoalsView() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 pb-32 space-y-6">
+      <header className="pr-28 sm:pr-0">
+        <h1 style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.01em", margin: 0 }}>Ziele</h1>
+        <p className="mt-1 text-xs text-[var(--color-foreground-tertiary)]">
+          Vision, Jahresziel und der laufende Trainingsplan.
+        </p>
+      </header>
+
       {/* VISION */}
       {vision && (
         <Card>
@@ -337,12 +348,14 @@ export default function GoalsView() {
                 {activeMacrocycle.totalWeeks} Wochen
               </span>
             </div>
-            <button
-              onClick={() => router.push("/goals/evaluate")}
-              className="w-full rounded-lg border border-[var(--color-border)] px-4 py-3 text-sm font-medium text-[var(--color-foreground-secondary)] transition-colors hover:bg-[var(--color-surface-hover)]"
-            >
-              Evaluieren →
-            </button>
+            {isOwner && (
+              <button
+                onClick={() => router.push("/goals/evaluate")}
+                className="w-full rounded-lg border border-[var(--color-border)] px-4 py-3 text-sm font-medium text-[var(--color-foreground-secondary)] transition-colors hover:bg-[var(--color-surface-hover)]"
+              >
+                Evaluieren →
+              </button>
+            )}
           </div>
         ) : (
           <p className="text-sm text-[var(--color-foreground-tertiary)]">

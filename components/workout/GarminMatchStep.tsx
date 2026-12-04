@@ -56,7 +56,7 @@ export function GarminMatchStep({
       })
       .catch((e) => {
         if (cancelled) return;
-        setData({ status: "GARMIN_ERROR", error: e instanceof Error ? e.message : "Failed" });
+        setData({ status: "GARMIN_ERROR", error: e instanceof Error ? e.message : "Fehlgeschlagen" });
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -425,7 +425,7 @@ export default function ConfirmView() {
       )}
 
       {sessions.length === 0 && (
-        <p className="rounded-lg border border-[var(--border-subtle)] bg-white/[0.03] p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-[var(--color-border)] bg-white/[0.03] p-6 text-center text-sm text-muted-foreground">
           Nichts offen. Alle Einheiten der letzten {CONFIRM_WINDOW_DAYS} Tage sind bestätigt.
         </p>
       )}
@@ -445,10 +445,10 @@ export default function ConfirmView() {
               className={cn(
                 "rounded-lg border bg-white/[0.02] transition-colors",
                 d?.skip
-                  ? "border-[var(--border-subtle)] opacity-50"
+                  ? "border-[var(--color-border)] opacity-50"
                   : ready(s)
                     ? "border-emerald-500/40"
-                    : "border-[var(--border-subtle)]",
+                    : "border-[var(--color-border)]",
               )}
               style={{ borderLeft: `3px solid ${color.color}` }}
             >
@@ -477,7 +477,7 @@ export default function ConfirmView() {
               </button>
 
               {isOpen && !d?.skip && (
-                <div className="flex flex-col gap-5 border-t border-[var(--border-subtle)] px-4 py-4">
+                <div className="flex flex-col gap-5 border-t border-[var(--color-border)] px-4 py-4">
                   {/* Sprint 3.2a: the real recording, if Garmin has one. */}
                   {s.cohort === "planned" && (s.discipline === "run" || s.discipline === "strength") && (
                     <div>
@@ -489,7 +489,7 @@ export default function ConfirmView() {
                         <p className="text-xs text-muted-foreground">Garmin gerade nicht erreichbar.</p>
                       )}
                       {cands.some((c) => c.fromAutoRun && c.dayOffset === 0) && (
-                        <p className="mb-2 text-xs text-[var(--text-secondary)]">
+                        <p className="mb-2 text-xs text-[var(--color-foreground-secondary)]">
                           Uhr-Lauf vom selben Tag vorhanden. Er ist als freier Lauf erfasst und wird dieser
                           Einheit zugeordnet. Minuten eintippen heißt: ein zweiter Lauf.
                         </p>
@@ -512,7 +512,7 @@ export default function ConfirmView() {
                                   "w-full rounded-md border px-3 py-2 text-left text-sm transition-colors",
                                   selected
                                     ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                                    : "border-[var(--border-subtle)] bg-white/[0.04] text-[var(--text-secondary)]",
+                                    : "border-[var(--color-border)] bg-white/[0.04] text-[var(--color-foreground-secondary)]",
                                   blocked && "opacity-40",
                                 )}
                               >
@@ -577,7 +577,7 @@ export default function ConfirmView() {
                     <div className="flex flex-col gap-2">
                       <ul className="flex flex-col gap-1">
                         {(s.prescribed?.exercises ?? []).map((ex, i) => (
-                          <li key={`${ex.name}-${i}`} className="flex items-baseline justify-between text-xs text-[var(--text-secondary)]">
+                          <li key={`${ex.name}-${i}`} className="flex items-baseline justify-between text-xs text-[var(--color-foreground-secondary)]">
                             <span>{ex.name}</span>
                             <span className="num">{ex.sets}×{ex.reps}</span>
                           </li>
@@ -591,7 +591,7 @@ export default function ConfirmView() {
                           "w-full rounded-md border px-3 py-2 text-sm font-medium transition-colors",
                           d?.done
                             ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                            : "border-[var(--border-subtle)] bg-white/[0.04] text-[var(--text-tertiary)]",
+                            : "border-[var(--color-border)] bg-white/[0.04] text-[var(--color-foreground-tertiary)]",
                         )}
                       >
                         {d?.done ? "✓ Gemacht" : "Gemacht?"}
@@ -632,7 +632,7 @@ export default function ConfirmView() {
                               const t = d?.topSets[ex.name] ?? { kg: "", reps: "" };
                               return (
                                 <div key={ex.name} className="grid grid-cols-[1fr_5rem_4rem] items-center gap-2">
-                                  <span className="truncate text-sm text-[var(--text-secondary)]">{ex.name}</span>
+                                  <span className="truncate text-sm text-[var(--color-foreground-secondary)]">{ex.name}</span>
                                   <input
                                     type="text"
                                     inputMode="decimal"
@@ -669,7 +669,7 @@ export default function ConfirmView() {
                             "mb-2 w-full rounded-md border px-3 py-2 text-sm font-medium transition-colors",
                             d?.asPrescribed
                               ? "border-amber-500/40 bg-amber-500/20 text-amber-300"
-                              : "border-[var(--border-subtle)] bg-white/[0.04] text-[var(--text-tertiary)]",
+                              : "border-[var(--color-border)] bg-white/[0.04] text-[var(--color-foreground-tertiary)]",
                           )}
                         >
                           {d?.asPrescribed ? "✓ Rest wie vorgegeben gemacht" : "Rest wie vorgegeben gemacht?"}
@@ -680,7 +680,7 @@ export default function ConfirmView() {
                               key={`${ex.name}-${i}`}
                               className={cn(
                                 "flex items-baseline justify-between text-xs",
-                                ex.willLog ? "text-[var(--text-secondary)]" : "text-[var(--text-tertiary)]",
+                                ex.willLog ? "text-[var(--color-foreground-secondary)]" : "text-[var(--color-foreground-tertiary)]",
                               )}
                             >
                               <span className={cn(!ex.willLog && "opacity-60")}>
@@ -705,7 +705,7 @@ export default function ConfirmView() {
                     <button
                       type="button"
                       onClick={() => patch(s.id, { skip: true, garminActivityId: null })}
-                      className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-[var(--text-secondary)]"
+                      className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-[var(--color-foreground-secondary)]"
                     >
                       War ausgefallen
                     </button>
@@ -714,7 +714,7 @@ export default function ConfirmView() {
               )}
 
               {d?.skip && (
-                <div className="border-t border-[var(--border-subtle)] px-4 py-2">
+                <div className="border-t border-[var(--color-border)] px-4 py-2">
                   <button
                     type="button"
                     onClick={() => patch(s.id, { skip: false })}
@@ -823,7 +823,7 @@ function FreeRunSection(props: {
         <button
           type="button"
           onClick={() => onChange({ open: true })}
-          className="self-start text-sm text-muted-foreground underline underline-offset-2 hover:text-[var(--text-secondary)]"
+          className="self-start text-sm text-muted-foreground underline underline-offset-2 hover:text-[var(--color-foreground-secondary)]"
         >
           + Freien Lauf erfassen (an einem Tag ohne Plan)
           {candidates.length > 0 ? ` · ${candidates.length} von der Uhr` : ""}
@@ -833,7 +833,7 @@ function FreeRunSection(props: {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-4">
+    <div className="flex flex-col gap-4 rounded-lg border border-[var(--color-border)] bg-white/[0.02] px-4 py-4">
       <div className="flex items-baseline justify-between">
         <p className="text-sm font-medium">Freier Lauf</p>
         <button type="button" onClick={() => onChange({ ...EMPTY_FREE_RUN })} className="text-xs text-muted-foreground underline">
@@ -859,7 +859,7 @@ function FreeRunSection(props: {
                     "w-full rounded-md border px-3 py-2 text-left text-sm transition-colors",
                     selected
                       ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                      : "border-[var(--border-subtle)] bg-white/[0.04] text-[var(--text-secondary)]",
+                      : "border-[var(--color-border)] bg-white/[0.04] text-[var(--color-foreground-secondary)]",
                   )}
                 >
                   {selected ? "✓ " : ""}

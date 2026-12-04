@@ -3,10 +3,9 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 
-export async function GET() {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (_req, { userId }) => {
   const recent = await db.garminSyncLog.findMany({
     where: { userId },
     orderBy: { syncedAt: "desc" },
@@ -62,4 +61,4 @@ export async function GET() {
     history: recent,
     consecutiveFailures,
   });
-}
+});

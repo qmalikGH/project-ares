@@ -151,7 +151,7 @@ export function SetLoggerStep({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Bestätige pro Übung deine Arbeitssätze — „wie vorgegeben" mit einem Tap,
+        Bestätige pro Übung deine Arbeitssätze — „wie vorgegeben“ mit einem Tap,
         oder Last/Reps anpassen. Last in kg, RPE 1-10.
       </p>
 

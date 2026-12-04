@@ -5,6 +5,7 @@ import Link from "next/link";
 import { startOfWeek, addDays, format, isToday } from "date-fns";
 import { de } from "date-fns/locale";
 import { getSessionColor } from "@/lib/ui/session-colors";
+import { apiGet } from "@/lib/api-get";
 
 type DaySession = { type: string };
 type WeekDay = { date: Date; sessions: DaySession[] };
@@ -33,8 +34,9 @@ export function WeekStrip() {
     const start = format(monday, "yyyy-MM-dd");
     const end = format(sunday, "yyyy-MM-dd");
 
-    fetch(`/api/plan/range?start=${start}&end=${end}`)
-      .then((r) => r.json())
+    apiGet<{ error?: string; days?: { date: string; sessions: DaySession[] }[] }>(
+      `/api/plan/range?start=${start}&end=${end}`,
+    )
       .then((data) => {
         if (data.error || !data.days) return;
         const weekDays: WeekDay[] = [];

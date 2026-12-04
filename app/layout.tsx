@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { TimezoneCookieSetter } from "./TimezoneCookieSetter";
 
 // Sprint v0.11 (Direction C): Geist Sans + Geist Mono — Geist for body/UI text,
 // Geist Mono for ALL numeric data (HR, pace, weight, sets×reps, percentages).
@@ -20,7 +19,14 @@ const geistMono = Geist_Mono({
 
 // Sprint v0.9 — PWA + Apple Web App metadata.
 // Reference: app/manifest.ts is auto-served at /manifest.webmanifest by Next.
+// Absolute base for link-preview URLs. Vercel sets the production domain;
+// locally it is the dev server.
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Project Ares",
   description: "Wissenschaftlich fundierte Hybrid-Training-App",
   applicationName: "Project Ares",
@@ -60,7 +66,6 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        <TimezoneCookieSetter />
         {children}
       </body>
     </html>

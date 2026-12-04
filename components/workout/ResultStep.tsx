@@ -84,7 +84,7 @@ export function ResultStep({
       if (!res.ok) throw new Error(data.error ?? data.status ?? `HTTP ${res.status}`);
       onSubmitted();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # A throwaway Postgres: migrations, the synthetic seed and the read-only
+    # integration test run against it. Never a real database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ares
+          POSTGRES_PASSWORD: ares
+          POSTGRES_DB: ares_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ares"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://ares:ares@127.0.0.1:5432/ares_ci
+      DIRECT_URL: postgresql://ares:ares@127.0.0.1:5432/ares_ci
+      ARES_TEST_DATABASE_URL: postgresql://ares:ares@127.0.0.1:5432/ares_ci
+      OWNER_EMAIL: athlete@example.com
+      USER_TIMEZONE: Europe/Berlin
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Migrate the CI database
+        run: npx prisma migrate deploy
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Seed synthetic data (runs the engine end to end)
+        run: npx tsx scripts/seed-dev.ts
+
+      - name: Tests
+        run: npm test
+
+      # The production build, without migrations (those run on Vercel). Catches
+      # what only fails at build time before it reaches a deploy.
+      - name: Build
+        run: npx next build

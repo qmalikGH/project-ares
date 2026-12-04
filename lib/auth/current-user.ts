@@ -31,8 +31,16 @@ export class UnauthorizedError extends Error {
   }
 }
 
-/** The single athlete this deployment serves. Used only by service-token paths. */
-const Q_EMAIL = "quentinmalik.career@gmail.com";
+/**
+ * The single athlete this deployment serves. Used only by service-token paths
+ * and the public read-only view. OWNER_EMAIL lets a local or demo database
+ * point at its own athlete; production falls back to the original constant.
+ */
+const DEFAULT_OWNER_EMAIL = "quentinmalik.career@gmail.com";
+
+export function ownerEmail(): string {
+  return process.env.OWNER_EMAIL?.trim() || DEFAULT_OWNER_EMAIL;
+}
 
 /** Session user id, or null when unauthenticated. Does not throw. */
 export async function getCurrentUserIdOrNull(): Promise<string | null> {
@@ -62,7 +70,8 @@ export async function getCurrentUser() {
  * surface as an error, not silently mint an account on a GET.
  */
 export async function getServiceUserId(): Promise<string> {
-  const user = await db.user.findUnique({ where: { email: Q_EMAIL }, select: { id: true } });
-  if (!user) throw new Error(`No user provisioned for ${Q_EMAIL}`);
+  const user = await db.user.findUnique({ where: { email: ownerEmail() }, select: { id: true } });
+  // No address in the message: it can surface in logs and error bodies.
+  if (!user) throw new Error("No user provisioned for the configured owner e-mail");
   return user.id;
 }

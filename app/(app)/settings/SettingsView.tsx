@@ -78,7 +78,7 @@ export default function SettingsView() {
       const r = await fetch("/api/settings");
       if (r.ok) setData((await r.json()) as SettingsResponse);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      setError(e instanceof Error ? e.message : "Fehlgeschlagen");
     }
   }, []);
 
@@ -92,7 +92,7 @@ export default function SettingsView() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Einstellungen</h1>
         <p className="text-sm text-muted-foreground">Konfiguration und Profil.</p>
       </header>
 
@@ -121,17 +121,32 @@ export default function SettingsView() {
 // Account
 // ============================================
 function AccountSection({ account }: { account: SettingsResponse["account"] }) {
+  const [busy, setBusy] = useState(false);
+
+  async function logout() {
+    setBusy(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      // A full navigation, so no page keeps rendering with the owner's view.
+      window.location.assign("/");
+    }
+  }
+
   return (
     <Card>
-      <h2 className="text-lg font-semibold mb-3">Account</h2>
+      <h2 className="text-lg font-semibold mb-3">Konto</h2>
       <dl className="grid grid-cols-[120px_1fr] gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Email</dt>
+        <dt className="text-muted-foreground">E-Mail</dt>
         <dd>{account.email}</dd>
         <dt className="text-muted-foreground">Name</dt>
         <dd>{account.name ?? "—"}</dd>
         <dt className="text-muted-foreground">Erstellt</dt>
         <dd>{new Date(account.createdAt).toLocaleDateString("de-DE")}</dd>
       </dl>
+      <Button variant="outline" size="sm" className="mt-4" onClick={logout} disabled={busy}>
+        {busy ? "Abmelden…" : "Abmelden"}
+      </Button>
     </Card>
   );
 }
@@ -169,7 +184,7 @@ function GarminSection({
       setPassword("");
       onSaved();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Failed");
+      setMsg(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -180,8 +195,8 @@ function GarminSection({
       <h2 className="text-lg font-semibold mb-1">Garmin Connect</h2>
       <p className="text-xs text-muted-foreground mb-3">
         {garmin.hasOverride
-          ? "Override aktiv — überschreibt die ENV-Credentials."
-          : "Kein Override — App nutzt ENV-Credentials."}
+          ? "Eigene Zugangsdaten aktiv – sie ersetzen die aus der Server-Konfiguration."
+          : "Es gelten die Zugangsdaten aus der Server-Konfiguration."}
       </p>
 
       <div className="space-y-3">
@@ -281,7 +296,7 @@ function GarminWorkoutPushSection({
       setDoneMsg(next ? "Push aktiviert." : "Push deaktiviert.");
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -408,7 +423,7 @@ function GarminWorkoutPushSection({
       if (skippedCount > 0) summary.push(`${skippedCount} skipped`);
       setDoneMsg(summary.join(" · "));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
       setProgressMsg(null);
     } finally {
       setBusy(false);
@@ -469,10 +484,10 @@ function GarminWorkoutPushSection({
 
       {/* Live progress message */}
       {progressMsg && (
-        <div className="mt-3 flex items-center gap-2 rounded-md border border-[var(--accent-ring)] bg-[var(--accent-muted)] px-3 py-2 text-xs text-[var(--accent)]">
+        <div className="mt-3 flex items-center gap-2 rounded-md border border-[var(--color-accent-amber-ring)] bg-[var(--color-session-threshold-bg)] px-3 py-2 text-xs text-[var(--color-accent-amber)]">
           <span
             aria-hidden
-            className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
+            className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-[var(--color-accent-amber)] border-t-transparent"
           />
           <span className="tabular-nums">{progressMsg}</span>
         </div>
@@ -480,7 +495,7 @@ function GarminWorkoutPushSection({
 
       {/* Per-workout list with live state */}
       {items && items.length > 0 && (
-        <ul className="mt-3 divide-y divide-[var(--border-subtle)] rounded-md border">
+        <ul className="mt-3 divide-y divide-[var(--color-border)] rounded-md border">
           {items.map((w) => (
             <li
               key={`${w.date}-${w.type}`}
@@ -536,17 +551,17 @@ function PushStateBadge({ state }: { state: PushItemState }) {
   > = {
     queued: {
       label: "wartet",
-      className: "border-[var(--border-strong)] text-foreground-tertiary",
+      className: "border-[var(--color-border-strong)] text-foreground-tertiary",
     },
     syncing: {
       label: "sende…",
       className:
-        "border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]",
+        "border-[var(--color-accent-amber)] bg-[var(--color-session-threshold-bg)] text-[var(--color-accent-amber)]",
     },
     synced: {
       label: "✓",
       className:
-        "border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]",
+        "border-[var(--color-success)]/30 bg-[var(--color-success)]/10 text-[var(--color-success)]",
     },
     failed: {
       label: "✗",
@@ -555,7 +570,7 @@ function PushStateBadge({ state }: { state: PushItemState }) {
     },
     skipped: {
       label: "skip",
-      className: "border-[var(--border-subtle)] text-muted-foreground/60",
+      className: "border-[var(--color-border)] text-muted-foreground/60",
     },
   };
   const c = config[state];
@@ -660,7 +675,7 @@ function TrainingDaysSection({
       setMsg(parts.join(" · ") || "Gespeichert.");
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -696,7 +711,7 @@ function TrainingDaysSection({
                 }
                 className={`min-w-[2.5rem] rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
                   active
-                    ? "border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]"
+                    ? "border-[var(--color-foreground)] bg-white/[0.08] text-[var(--color-foreground)]"
                     : "border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                 } ${isLongRun ? "opacity-30 cursor-not-allowed" : ""}`}
               >
@@ -731,7 +746,7 @@ function TrainingDaysSection({
                 }
                 className={`min-w-[2.5rem] rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
                   active
-                    ? "border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]"
+                    ? "border-[var(--color-foreground)] bg-white/[0.08] text-[var(--color-foreground)]"
                     : "border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                 } ${isRest ? "opacity-30 cursor-not-allowed" : ""}`}
               >
@@ -817,7 +832,7 @@ function HrZonesSection({
       setMsg("Gespeichert.");
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -955,7 +970,7 @@ function AiCoachSection({
       setMsg("Gespeichert.");
       onSaved();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Failed");
+      setMsg(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -1135,7 +1150,7 @@ function VdotOverrideDialog({
       if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -1259,7 +1274,7 @@ function NotificationsSection({
       setMsg("Gespeichert.");
       onSaved();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Failed");
+      setMsg(e instanceof Error ? e.message : "Fehlgeschlagen");
     } finally {
       setBusy(false);
     }
@@ -1323,7 +1338,7 @@ function DangerZone() {
 
   return (
     <Card className="border-destructive/30">
-      <h2 className="text-lg font-semibold text-destructive mb-3">Danger Zone</h2>
+      <h2 className="text-lg font-semibold text-destructive mb-3">Gefahrenbereich</h2>
 
       <div className="space-y-4">
         <div className="rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3">
@@ -1456,7 +1471,7 @@ function ExerciseMaxSection() {
       }
       setDraft(seed);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
+      setErr(e instanceof Error ? e.message : "Fehlgeschlagen");
     }
   }, []);
 

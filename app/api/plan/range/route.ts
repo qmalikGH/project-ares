@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 import type { SessionPlan } from "@/lib/coach-engine/types";
 
 const Schema = z.object({
@@ -20,8 +20,7 @@ interface PlannedSessionRaw {
   type?: string;
 }
 
-export async function GET(req: Request) {
-  const userId = await getCurrentUserId();
+export const GET = publicGet(async (req, { userId }) => {
   const url = new URL(req.url);
   const parsed = Schema.safeParse({
     start: url.searchParams.get("start"),
@@ -87,4 +86,4 @@ export async function GET(req: Request) {
     : null;
 
   return NextResponse.json({ status: "ok", days, blockInfo });
-}
+});

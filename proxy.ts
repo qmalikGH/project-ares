@@ -11,8 +11,13 @@
 //   - `Authorization: Bearer $CRON_SECRET` (Vercel cron + the ops scripts)
 // Everything else is denied. Deny is the default: a new route is protected
 // unless someone deliberately adds it to a list below.
+//
+// Public read-only view (PUBLIC_VIEW=1): a visitor without a session may GET
+// the pages and API routes listed in lib/auth/public-view.ts — nothing else,
+// and no other method. The route handlers decide again (publicGet()).
 import { NextResponse, type NextRequest } from "next/server";
 
+import { INDEXABLE_PAGES, isPublicViewEnabled, isPublicViewRequest } from "@/lib/auth/public-view";
 import { SESSION_COOKIE, decryptSession } from "@/lib/auth/session";
 
 /** No credential of any kind required. */
@@ -49,6 +54,14 @@ export async function proxy(request: NextRequest) {
   const session = await decryptSession(request.cookies.get(SESSION_COOKIE)?.value);
   if (session) return NextResponse.next();
 
+  // Checked after the session so the owner never takes this branch.
+  if (isPublicViewEnabled() && isPublicViewRequest(request.method, pathname)) {
+    const res = NextResponse.next();
+    // Data pages stay out of search results; only the landing page may appear.
+    if (!INDEXABLE_PAGES.includes(pathname)) res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
+
   // APIs get a machine-readable 401; pages go to the login form with a return
   // path so a deep link survives the round trip.
   if (pathname.startsWith("/api/")) {
@@ -62,5 +75,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except Next internals and static assets — /api/* included.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|sw.js).*)"],
+  // robots.txt and the link-preview image carry no data and must load for
+  // crawlers and chat apps without a session.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|sw.js|robots\\.txt$|opengraph-image\\.png$).*)",
+  ],
 };

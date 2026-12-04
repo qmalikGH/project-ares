@@ -18,13 +18,16 @@ import type {
 import { WeekStrip } from "@/components/training/WeekStrip";
 import type { Exercise } from "@/lib/coach-engine/types";
 import { exerciseDisplayName } from "@/lib/coach-engine/exercise-label";
+import { coachLine } from "@/lib/ui/coach-line";
 import { ShinWeekCard } from "@/components/today/ShinWeekCard";
+import { useIsOwner } from "@/components/layout/ViewerContext";
 import { cn } from "@/lib/utils";
 // Sprint 3.0: lifted out of this file so the confirmation screen can use the
 // same control. Local copies of severity()/SEV_* went with it.
 import { NumberSelector } from "@/components/ui/NumberSelector";
 import { getSessionColor } from "@/lib/ui/session-colors";
 import { CONFIRM_WINDOW_DAYS } from "@/lib/garmin/confirm-candidates";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 // ─────────────────────────────────────────────────────
 // Domain types
@@ -297,10 +300,10 @@ function RecoveryStrip({
 
 function sessionStatusLabel(ws: WorkoutState): { label: string; className: string } {
   if (ws?.status === "in_progress")
-    return { label: "Live", className: "border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]" };
+    return { label: "Live", className: "border-[var(--color-accent-amber)] bg-[var(--color-session-threshold-bg)] text-[var(--color-accent-amber)]" };
   if (ws?.status === "completed")
     return { label: "Abgeschlossen", className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" };
-  return { label: "Geplant", className: "border-[var(--border-strong)] text-[var(--text-secondary)]" };
+  return { label: "Geplant", className: "border-[var(--color-border-strong)] text-[var(--color-foreground-secondary)]" };
 }
 
 function RunStructureRows({ structure, color }: { structure: RunStructure; color: string }) {
@@ -738,12 +741,12 @@ function MorningRitual({
     <section className="glass-card p-6">
       {/* Context header */}
       <div className="mb-6">
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+        <h2 className="text-base font-semibold text-[var(--color-foreground)]">
           Morning Check-in
         </h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+        <p className="mt-1 text-sm text-[var(--color-foreground-secondary)]">
           Heute geplant:{" "}
-          <span className="font-medium text-[var(--text-primary)]">
+          <span className="font-medium text-[var(--color-foreground)]">
             {SESSION_LABEL[plannedSession.type] ?? plannedSession.type}
           </span>
           {plannedSession.durationMin ? (
@@ -779,10 +782,10 @@ function MorningRitual({
         {/* Sprint v0.15: optional body weight input */}
         <div>
           <div className="mb-2 flex items-baseline justify-between">
-            <label className="text-sm font-medium text-[var(--text-primary)]">
+            <label className="text-sm font-medium text-[var(--color-foreground)]">
               Körpergewicht
             </label>
-            <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">
+            <span className="text-[10px] uppercase tracking-wider text-[var(--color-foreground-tertiary)]">
               optional
             </span>
           </div>
@@ -796,11 +799,11 @@ function MorningRitual({
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
               placeholder="—"
-              className="num w-28 rounded-md border border-[var(--border-subtle)] bg-white/[0.04] px-3 py-2 text-right text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="num w-28 rounded-md border border-[var(--color-border)] bg-white/[0.04] px-3 py-2 text-right text-sm text-[var(--color-foreground)] focus:border-[var(--color-accent-amber)] focus:outline-none"
             />
-            <span className="text-sm text-[var(--text-tertiary)]">kg</span>
+            <span className="text-sm text-[var(--color-foreground-tertiary)]">kg</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--text-tertiary)]">
+          <p className="mt-1.5 text-[11px] text-[var(--color-foreground-tertiary)]">
             Gym-Waage oder Schätzung. Muss nicht täglich sein.
           </p>
         </div>
@@ -841,6 +844,7 @@ function ActionsZone({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const isOwner = useIsOwner();
 
   if (sessionType === "rest") {
     return null;
@@ -875,6 +879,9 @@ function ActionsZone({
       </p>
     );
   }
+
+  // Public view: the status above is information; starting and finishing are not.
+  if (!isOwner) return null;
 
   if (workoutState?.status === "in_progress") {
     return (
@@ -913,6 +920,7 @@ function ActionsZone({
 // ─────────────────────────────────────────────────────
 
 export default function TodayDashboard() {
+  const isOwner = useIsOwner();
   const [today, setToday] = useState<TodayResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -922,12 +930,9 @@ export default function TodayDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const t = (await fetch("/api/sessions/today").then((r) =>
-        r.json(),
-      )) as TodayResponse;
-      setToday(t);
+      setToday(await apiGet<TodayResponse>("/api/sessions/today"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unbekannter Fehler");
+      setError(loadErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -936,8 +941,7 @@ export default function TodayDashboard() {
   // Fetch today's workout state — one entry per session-type so two-a-days
   // (easy_run + strength_a) keep separate hero badges.
   const refreshWorkoutMap = useCallback(() => {
-    fetch("/api/workouts?days=1")
-      .then((r) => r.json())
+    apiGet<{ workouts?: { id: string; date: string; status: string; type: string }[] }>("/api/workouts?days=1")
       .then((data) => {
         // Use local date, not UTC — toISOString() gives UTC which is wrong
         // for Berlin after 22:00 UTC (00:00+ Berlin).
@@ -968,6 +972,8 @@ export default function TodayDashboard() {
   const [openCount, setOpenCount] = useState(0);
   const [optionalCount, setOptionalCount] = useState(0);
   useEffect(() => {
+    // Owner only: the list of sessions to confirm is not part of the public view.
+    if (!isOwner) return;
     fetch(`/api/sessions/open?days=${CONFIRM_WINDOW_DAYS}`)
       .then((r) => r.json())
       .then((d) => {
@@ -976,7 +982,7 @@ export default function TodayDashboard() {
         setOptionalCount(sessions.filter((s) => s.cohort === "garmin_auto").length);
       })
       .catch(() => {});
-  }, []);
+  }, [isOwner]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -1048,15 +1054,18 @@ export default function TodayDashboard() {
       )}
 
       {/* Awaiting morning input */}
-      {today.status === "AWAITING_MORNING_INPUT" && (
-        <MorningRitual onSubmitted={refresh} plannedSession={today.plannedSession} />
-      )}
+      {today.status === "AWAITING_MORNING_INPUT" &&
+        (isOwner ? (
+          <MorningRitual onSubmitted={refresh} plannedSession={today.plannedSession} />
+        ) : (
+          <EmptyCard title="Morgen-Check ausstehend" message="Der Plan für heute erscheint nach dem Morgen-Check." />
+        ))}
 
       {/* Ready: full dashboard — design prototype hierarchy */}
       {today.status === "READY" && (
         <>
           {/* Sprint 3.4 (#28, C1): optional, collapsed — the plan no longer waits for it. */}
-          {today.morningInputPending && (
+          {today.morningInputPending && isOwner && (
             <details className="mb-6">
               <summary className="cursor-pointer text-xs text-[var(--color-foreground-tertiary)]">
                 Morgen-Check (optional) · Erholung, Gewicht
@@ -1084,7 +1093,7 @@ export default function TodayDashboard() {
               </Link>
             </div>
           )}
-          <ShinWeekCard onReported={refresh} />
+          {isOwner && <ShinWeekCard onReported={refresh} />}
           {openCount === 0 && optionalCount > 0 && (
             <p className="mb-6 text-xs text-[var(--color-foreground-tertiary)]">
               {optionalCount} Einheit{optionalCount === 1 ? "" : "en"} von der Uhr erfasst ·{" "}
@@ -1094,7 +1103,7 @@ export default function TodayDashboard() {
             </p>
           )}
 
-          {today.week.weekNumber >= 17 && !today.macrocycleEvaluated && (
+          {isOwner && today.week.weekNumber >= 17 && !today.macrocycleEvaluated && (
             <div className="mb-6 flex items-center justify-between rounded-lg border-l-4 border-[var(--color-session-calibration)] bg-[var(--color-session-calibration)]/8 px-4 py-3">
               <div>
                 <p className="label" style={{ color: "var(--color-session-calibration)" }}>
@@ -1187,16 +1196,15 @@ export default function TodayDashboard() {
             <div className="avatar">A</div>
             <div>
               <p className="msg" style={{ margin: 0 }}>
-                {today.sensorOutputs.load.band === "HIGH" ? (
-                  <>ACWR erhöht. Heute moderate Intensität halten.</>
-                ) : today.sensorOutputs.readiness.band === "RED" || today.sensorOutputs.readiness.band === "DANGER" ? (
-                  <>Readiness niedrig. Überlege ob heute leichter trainiert wird.</>
-                ) : (
-                  <>Alles im grünen Bereich. Session wie geplant.</>
-                )}
+                {coachLine({
+                  readinessBand: today.sensorOutputs.readiness.band,
+                  loadBand: today.sensorOutputs.load.band,
+                  sessionModified: today.finalSession.wasModified,
+                  restDay: today.finalSession.type === "rest" || today.finalSession.type === "active_recovery",
+                })}
               </p>
               <Link href="/coach" className="link">
-                Anpassen →
+                {isOwner ? "Anpassen →" : "Zum Coach →"}
               </Link>
             </div>
           </div>

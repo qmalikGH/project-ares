@@ -14,6 +14,9 @@ import {
 } from "recharts";
 import { Card } from "@/components/training/shared";
 import { StatsSubNav } from "@/components/layout/StatsSubNav";
+import { useIsOwner } from "@/components/layout/ViewerContext";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
+import { phaseLabel } from "@/lib/ui/labels";
 
 type GoalProgress = {
   primaryType: string;
@@ -118,10 +121,9 @@ export default function ProgressView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/progress")
-      .then((r) => r.json())
-      .then((d) => setData(d as Response))
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed"));
+    apiGet<Response>("/api/progress")
+      .then(setData)
+      .catch((e) => setError(loadErrorMessage(e)));
   }, []);
 
   if (error) {
@@ -134,7 +136,7 @@ export default function ProgressView() {
     return (
       <div className="mx-auto max-w-3xl px-6 py-8 space-y-4">
         <StatsSubNav />
-        <h1 className="text-2xl font-bold">Progress</h1>
+        <h1 className="text-2xl font-bold">Fortschritt</h1>
         <p className="mt-2 text-muted-foreground">
           Kein aktives Goal. Bitte Onboarding abschließen.
         </p>
@@ -146,7 +148,7 @@ export default function ProgressView() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-8">
       <StatsSubNav />
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Fortschritt</h1>
         <p className="text-sm text-muted-foreground">
           Wo stehst du, wie weit bist du vom Ziel.
         </p>
@@ -184,9 +186,9 @@ function GoalHeader({ goal }: { goal: GoalProgress }) {
     <Card>
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-lg font-semibold">5k Performance Goal</h2>
+          <h2 className="text-lg font-semibold">5-km-Ziel</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {goal.primaryType.replace("_", " ")}
+            {goal.primaryType === "5k_time" ? "Zeit über 5 km" : goal.primaryType.replace("_", " ")}
           </p>
         </div>
         <div className="text-right">
@@ -229,7 +231,7 @@ function GoalHeader({ goal }: { goal: GoalProgress }) {
       {goal.daysToFirstTimeTrial !== null && (
         <p className="mt-3 text-xs text-muted-foreground">
           {goal.daysToFirstTimeTrial > 0
-            ? `First Time Trial in ${goal.daysToFirstTimeTrial} Tagen`
+            ? `Erster Zeitlauf in ${goal.daysToFirstTimeTrial} Tagen`
             : "Time Trial steht heute / diese Woche an"}
         </p>
       )}
@@ -305,7 +307,7 @@ function VdotChart({ points }: { points: VdotPoint[] }) {
     <Card>
       <h2 className="text-lg font-semibold">VDOT-Verlauf</h2>
       <p className="text-xs text-muted-foreground mt-0.5">
-        Gemessen (Solid) vs Plan (Dashed)
+        Gemessen (durchgezogen) vs. Plan (gestrichelt)
       </p>
       <div className="mt-4 h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -561,8 +563,9 @@ function RelativeStrengthSection() {
   const [weightKg, setWeightKg] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch("/api/settings/exercise-max")
-      .then((r) => r.json())
+    apiGet<{ status: string; exercises?: { name: string; currentRM: number | null }[]; currentWeightKg?: number | null }>(
+      "/api/progress/strength",
+    )
       .then((d) => {
         if (d.status === "ok") {
           setExercises(d.exercises ?? []);
@@ -617,7 +620,7 @@ function BlockProgress({ blockStatus }: { blockStatus: BlockStatus }) {
     100,
     Math.round((blockStatus.weekInBlock / blockStatus.weeksTotal) * 100),
   );
-  const phaseLabel = prettyPhase(blockStatus.currentPhaseName);
+  const currentPhaseLabel = phaseLabel(blockStatus.currentPhaseName);
 
   return (
     <Card>
@@ -625,11 +628,11 @@ function BlockProgress({ blockStatus }: { blockStatus: BlockStatus }) {
         <div>
           <h2 className="text-lg font-semibold">Aktueller Block</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Block {blockStatus.currentBlockNumber} · {phaseLabel}
+            Block {blockStatus.currentBlockNumber} · {currentPhaseLabel}
           </p>
         </div>
         <span className="text-xs text-muted-foreground">
-          Wo {blockStatus.weekInBlock} von {blockStatus.weeksTotal}
+          Woche {blockStatus.weekInBlock} von {blockStatus.weeksTotal}
         </span>
       </header>
 
@@ -688,16 +691,6 @@ function BlockProgress({ blockStatus }: { blockStatus: BlockStatus }) {
   );
 }
 
-function prettyPhase(phaseName: string): string {
-  const map: Record<string, string> = {
-    ACCUMULATION_AEROBIC_BASE: "Aerobic Base",
-    ACCUMULATION_THRESHOLD_INTRO: "Threshold Intro",
-    TRANSMUTATION_THRESHOLD: "Threshold",
-    TRANSMUTATION_VO2MAX: "VO2max",
-    REALIZATION_PEAK_PERFORMANCE: "Peak Performance",
-  };
-  return map[phaseName] ?? phaseName;
-}
 
 // ============================================
 // Adherence
@@ -730,7 +723,7 @@ function AdherenceCard({ label, stats }: { label: string; stats: AdherenceStats 
       <div className="mt-1 flex items-baseline gap-2">
         <p className="num-lg">{stats.adherenceScore}%</p>
         <p className="text-xs opacity-70">
-          {stats.completed + stats.modified}/{stats.totalSessions} Sessions
+          {stats.completed + stats.modified}/{stats.totalSessions} Einheiten
         </p>
       </div>
       <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
@@ -783,20 +776,20 @@ function TIDComparisonSection({
 
   const subtitle =
     mode === "plan"
-      ? `Plan vs Actual (Plan-Zonen) · ${tidPlan.totalRunMin}min Run`
+      ? `Plan vs. Ist (Plan-Zonen) · ${tidPlan.totalRunMin} min Laufen`
       : mode === "hr" && tidHr
-        ? `Plan vs Actual (HR-Zonen) · ${Math.round(
+        ? `Plan vs. Ist (HF-Zonen) · ${Math.round(
             (tidHr.totalSec - tidHr.unclassifiedSec) / 60,
-          )}min mit HR`
+          )} min mit HF`
         : mode === "garmin" && tidGarmin
-          ? `Plan vs Actual (Garmin native) · ${tidGarmin.sessions} Runs · ${Math.round(tidGarmin.totalSec / 60)}min`
+          ? `Plan vs. Ist (Garmin-Zonen) · ${tidGarmin.sessions} Läufe · ${Math.round(tidGarmin.totalSec / 60)} min`
           : "";
 
   return (
     <Card>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">TID-Distribution</h2>
+          <h2 className="text-lg font-semibold">Intensitätsverteilung</h2>
           <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
         </div>
         <div className="flex rounded-md border bg-background text-xs">
@@ -839,8 +832,8 @@ function TIDComparisonSection({
             } ${!hasGarmin ? "opacity-40 cursor-not-allowed" : ""}`}
             title={
               hasGarmin
-                ? "Garmin native HR-Time-In-Zones (höchste Genauigkeit)"
-                : "Erfordert Garmin-imported Run-Workouts mit HR-Zone-Daten."
+                ? "Garmins eigene Zeit in HF-Zonen (am genauesten)"
+                : "Braucht von Garmin importierte Läufe mit HF-Zonen."
             }
           >
             Garmin ★
@@ -878,7 +871,7 @@ function GarminTidPanel({
   return (
     <>
       <div className="mt-2 text-[11px] text-muted-foreground">
-        Quelle: Garmin time-in-zones pro Activity (Z1+Z2 → polar Z1 · Z3+Z4 → polar Z2 · Z5 → polar Z3)
+        Quelle: Garmin-Zeit in HF-Zonen pro Aktivität (Z1+Z2 → polar Z1 · Z3+Z4 → polar Z2 · Z5 → polar Z3)
       </div>
       <div className="mt-3 space-y-3">
         <TIDBar label="Plan" tid={plan} />
@@ -905,7 +898,7 @@ function GarminTidPanel({
       </div>
       {z2HighWarn && (
         <div className="mt-3 rounded-md bg-yellow-500/10 border border-yellow-500/30 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
-          Z2 &gt; 25% — Mitteltempo-Falle. Polarisiertes Training will Z1 hoch, Z2 niedrig.
+          Z2 &gt; 25 % – Mitteltempo-Falle. Polarisiertes Training will viel Z1 und wenig Z2.
         </div>
       )}
       {driftWarn && !z2HighWarn && (
@@ -914,7 +907,7 @@ function GarminTidPanel({
         </div>
       )}
       <div className="mt-3 text-[11px] text-muted-foreground">
-        {tid.sessions} Runs aggregiert · {Math.round(tid.totalSec / 60)}min total
+        {tid.sessions} Läufe · {Math.round(tid.totalSec / 60)} min gesamt
       </div>
     </>
   );
@@ -932,7 +925,7 @@ function PlanTidPanel({ tid }: { tid: TIDComparison }) {
     <>
       <div className="mt-4 space-y-3">
         <TIDBar label="Plan" tid={tid.plan} />
-        <TIDBar label="Actual" tid={tid.actual} />
+        <TIDBar label="Ist" tid={tid.actual} />
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
@@ -963,7 +956,7 @@ function PlanTidPanel({ tid }: { tid: TIDComparison }) {
 
       {tid.totalRunMin === 0 && (
         <p className="mt-3 text-xs text-muted-foreground italic">
-          Noch keine Run-Sessions in diesem Block abgeschlossen.
+          Noch keine Läufe in diesem Block abgeschlossen.
         </p>
       )}
     </>
@@ -997,7 +990,7 @@ function HrTidPanel({
 
       <div className="mt-4 space-y-3">
         <TIDBar label="Plan" tid={plan} />
-        <TIDBar label="HR Actual" tid={actual} />
+        <TIDBar label="Ist (HF)" tid={actual} />
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
@@ -1022,7 +1015,7 @@ function HrTidPanel({
 
       {z2HighWarn && (
         <div className="mt-3 rounded-md bg-yellow-500/10 border border-yellow-500/30 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
-          Z2 &gt; 25% — Mitteltempo-Falle. Polarisiertes Training will Z1 hoch, Z2 niedrig.
+          Z2 &gt; 25 % – Mitteltempo-Falle. Polarisiertes Training will viel Z1 und wenig Z2.
         </div>
       )}
       {z1LowWarn && !z2HighWarn && (
@@ -1038,7 +1031,7 @@ function HrTidPanel({
       )}
 
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <span>{tid.sessionsWithHr} Sessions mit HR</span>
+        <span>{tid.sessionsWithHr} Läufe mit HF</span>
         <span>·</span>
         <span>{tid.sessionsWithoutHr} ohne HR</span>
         {tid.unclassifiedSec > 0 && (
@@ -1051,7 +1044,7 @@ function HrTidPanel({
 
       {classifiedSec === 0 && (
         <p className="mt-3 text-xs text-muted-foreground italic">
-          Noch keine Run-Sessions mit HR-Daten in diesem Block.
+          Noch keine Läufe mit HF-Daten in diesem Block.
         </p>
       )}
     </>
@@ -1117,6 +1110,7 @@ function VdotCalibrationStatus({
   drift: PaceDrift | null;
   effectiveVdot: number;
 }) {
+  const isOwner = useIsOwner();
   // Hide entirely when there's no signal yet (< 3 Easy Runs).
   if (!drift || (!drift.hasDrift && drift.affectedSessions === 0)) {
     return null;
@@ -1150,7 +1144,7 @@ function VdotCalibrationStatus({
             VDOT-Drift erkannt: aktueller VDOT {direction}
           </h2>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Aus den letzten {drift.affectedSessions} Sessions abgeleitet ·
+            Aus den letzten {drift.affectedSessions} Einheiten abgeleitet ·
             Effective VDOT {effectiveVdot}
           </p>
         </div>
@@ -1163,17 +1157,19 @@ function VdotCalibrationStatus({
         <Metric label="Ø Pace-Δ" value={`${(drift.paceDeviation * 100).toFixed(1)}%`} />
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={`/settings?vdotPrefill=${suggestedVdot}`}
-          className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          VDOT auf {suggestedVdot} anpassen
-        </Link>
-        <span className="text-[11px] text-muted-foreground self-center">
-          Override öffnet sich mit pre-fillet Wert. Engine wendet erst nach Bestätigung an.
-        </span>
-      </div>
+      {isOwner && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href={`/settings?vdotPrefill=${suggestedVdot}`}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            VDOT auf {suggestedVdot} anpassen
+          </Link>
+          <span className="text-[11px] text-muted-foreground self-center">
+            Override öffnet sich mit pre-fillet Wert. Engine wendet erst nach Bestätigung an.
+          </span>
+        </div>
+      )}
     </Card>
   );
 }

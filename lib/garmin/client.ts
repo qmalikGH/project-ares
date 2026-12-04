@@ -3,6 +3,8 @@
 // the riskiest external dependency in the project. We isolate the wire here so
 // breakage in the library doesn't bleed into the engine.
 import { GarminConnect } from "garmin-connect";
+import { assertNotVisitor } from "@/lib/auth/visitor-context";
+
 import { withTimeout } from "./timeout";
 
 let cached: { client: GarminConnect; loggedInAt: number } | null = null;
@@ -46,6 +48,8 @@ function readGarminCredentials(): { username: string; password: string } {
  * Garmin throttles aggressive logins, so reusing the session matters.
  */
 export async function getGarminClient(): Promise<GarminConnect> {
+  // Public read-only view: a visitor's request never talks to Garmin.
+  assertNotVisitor("Garmin API");
   const now = Date.now();
   if (cached && now - cached.loggedInAt < SESSION_TTL_MS) {
     return cached.client;

@@ -77,12 +77,12 @@ export function NumberSelector({
   return (
     <div>
       <div className="mb-2 flex items-baseline justify-between">
-        <label className="text-sm font-medium text-[var(--text-primary)]">{label}</label>
+        <label className="text-sm font-medium text-[var(--color-foreground)]">{label}</label>
         <span
           className={cn(
             "text-sm font-bold tabular-nums transition-colors",
             value === null
-              ? "text-[var(--text-tertiary)]"
+              ? "text-[var(--color-foreground-tertiary)]"
               : SEV_TEXT[severity(value, highIsGood, thresholds)],
           )}
         >
@@ -101,10 +101,10 @@ export function NumberSelector({
               className={cn(
                 "flex h-8 min-w-0 flex-1 items-center justify-center rounded border",
                 "text-xs font-medium transition-all duration-150",
-                "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-ring)]",
+                "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-accent-amber-ring)]",
                 isSelected
                   ? SEV_BUTTON[severity(n, highIsGood, thresholds)]
-                  : "border-[var(--border-subtle)] bg-white/[0.04] text-[var(--text-tertiary)] hover:bg-white/[0.07] hover:text-[var(--text-secondary)]",
+                  : "border-[var(--color-border)] bg-white/[0.04] text-[var(--color-foreground-tertiary)] hover:bg-white/[0.07] hover:text-[var(--color-foreground-secondary)]",
               )}
             >
               {n}
@@ -112,7 +112,7 @@ export function NumberSelector({
           );
         })}
       </div>
-      <p className="mt-1.5 text-[11px] text-[var(--text-tertiary)]">{hint}</p>
+      <p className="mt-1.5 text-[11px] text-[var(--color-foreground-tertiary)]">{hint}</p>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   type BlockWeekSummary,
 } from "@/components/training/BlockDetail";
 import type { SessionPlan } from "@/lib/coach-engine/types";
+import { apiGet, loadErrorMessage } from "@/lib/api-get";
 
 interface RangeResponse {
   status: "ok";
@@ -54,16 +55,9 @@ export default function WeekView() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
+      const data = await apiGet<RangeResponse>(
         `/api/plan/range?start=${format(start, "yyyy-MM-dd")}&end=${format(end, "yyyy-MM-dd")}`,
       );
-      const data = (await res.json()) as RangeResponse | { error: string };
-      if ("error" in data) {
-        setError(data.error);
-        setDays([]);
-        setBlockInfo(null);
-        return;
-      }
       setDays(
         data.days.map((d) => ({
           date: new Date(`${d.date}T00:00:00.000Z`),
@@ -72,7 +66,9 @@ export default function WeekView() {
       );
       setBlockInfo(data.blockInfo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load");
+      setError(loadErrorMessage(err));
+      setDays([]);
+      setBlockInfo(null);
     } finally {
       setLoading(false);
     }
@@ -83,8 +79,7 @@ export default function WeekView() {
   }, [loadRange]);
 
   useEffect(() => {
-    fetch("/api/progress")
-      .then((r) => r.json())
+    apiGet<Parameters<typeof setProgress>[0]>("/api/progress")
       .then((d) => setProgress(d))
       .catch(() => {});
   }, []);

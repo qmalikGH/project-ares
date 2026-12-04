@@ -2,14 +2,10 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db/client";
-import { getCurrentUserId } from "@/lib/auth/current-user";
+import { publicGet } from "@/lib/auth/viewer";
 
-export async function GET(
-  _req: Request,
-  ctx: { params: Promise<{ id: string }> },
-) {
+export const GET = publicGet<{ params: Promise<{ id: string }> }>(async (_req, { userId }, ctx) => {
   const { id } = await ctx.params;
-  const userId = await getCurrentUserId();
   const row = await db.aIConversation.findFirst({
     where: { id, userId, type: "free_chat" },
     select: {
@@ -26,4 +22,4 @@ export async function GET(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });
-}
+});

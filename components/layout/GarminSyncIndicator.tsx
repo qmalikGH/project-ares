@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 
+import { useIsOwner } from "./ViewerContext";
+
 type GarminStatus = {
   lastSync: {
     syncedAt: string;
@@ -25,6 +27,8 @@ type GarminStatus = {
  * Replaces the full GarminSyncCard that lived on the Today page in v0.2.
  */
 export function GarminSyncIndicator({ compact = false }: { compact?: boolean }) {
+  // Visitors of the public view see the status; only the owner can sync.
+  const canSync = useIsOwner();
   const [status, setStatus] = useState<GarminStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,13 +127,15 @@ export function GarminSyncIndicator({ compact = false }: { compact?: boolean }) 
             </p>
           ) : null}
           {err && <p className="mt-2 text-xs text-destructive">{err}</p>}
-          <button
-            onClick={sync}
-            disabled={busy}
-            className="mt-3 w-full text-xs rounded-md border px-3 py-1.5 hover:bg-accent disabled:opacity-50"
-          >
-            {busy ? "syncing…" : "Jetzt synchronisieren"}
-          </button>
+          {canSync && (
+            <button
+              onClick={sync}
+              disabled={busy}
+              className="mt-3 w-full text-xs rounded-md border px-3 py-1.5 hover:bg-accent disabled:opacity-50"
+            >
+              {busy ? "Synchronisiere…" : "Jetzt synchronisieren"}
+            </button>
+          )}
         </div>
       )}
     </div>
