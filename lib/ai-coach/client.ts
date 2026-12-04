@@ -7,7 +7,7 @@
 // process pre-clears it), `process.env` will hold the empty string and the
 // key from .env.local is shadowed. We side-load .env.local explicitly here.
 import Anthropic from "@anthropic-ai/sdk";
-import { config as loadEnv } from "dotenv";
+import { parse as parseEnv } from "dotenv";
 import path from "node:path";
 import fs from "node:fs";
 
@@ -16,9 +16,11 @@ function ensureEnvLoaded() {
   if (envSideLoaded) return;
   const envPath = path.resolve(process.cwd(), ".env.local");
   if (fs.existsSync(envPath)) {
-    const parsed = loadEnv({ path: envPath, override: true }).parsed ?? {};
-    // dotenv with override:true respects shell-set values; force-overwrite the
-    // ones we care about when the shell value is empty.
+    // Parse only — never write the whole file into process.env. Next.js has
+    // already loaded it WITH `$` expansion; re-applying the raw values would
+    // clobber e.g. AUTH_PASSWORD_HASH (which contains `$`) until a restart.
+    const parsed = parseEnv(fs.readFileSync(envPath));
+    // Fill only the keys we care about, and only when the shell left them empty.
     for (const k of ["ANTHROPIC_API_KEY"] as const) {
       if (parsed[k] && (!process.env[k] || process.env[k] === "")) {
         process.env[k] = parsed[k];
