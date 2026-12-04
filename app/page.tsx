@@ -59,7 +59,7 @@ const PILLARS: { label: string; title: string; text: string }[] = [
     label: "Datenstrecke",
     title: "Von der Uhr in den Plan",
     text:
-      "Jede Nacht holt ein Cron-Job HRV, Schlaf, Ruhepuls, Body Battery und Aktivitäten von Garmin, ordnet Läufe und Krafteinheiten den geplanten Sessions zu und schickt die nächsten Läufe als strukturierte Workouts zurück auf die Uhr.",
+      "Jede Nacht holt ein Cron-Job HRV, Schlaf, Ruhepuls, Body Battery und Aktivitäten von Garmin, ordnet Läufe und Krafteinheiten den geplanten Sessions zu und schickt am Vorabend den nächsten Lauf als strukturiertes Workout zurück auf die Uhr.",
   },
   {
     label: "Modelle",
@@ -100,7 +100,7 @@ function Landing() {
       </header>
 
       <section className="pt-16 sm:pt-24">
-        <p className="label">Persönliches Projekt · täglich im Einsatz</p>
+        <p className="label">Persönliches Projekt · läuft auf echten Daten</p>
         <h1 className="mt-4 text-[32px] font-semibold leading-[1.12] tracking-[-0.025em] sm:text-[44px]">
           Ein Trainingscoach, der jeden Morgen aus Uhrdaten den Plan anpasst.
         </h1>
