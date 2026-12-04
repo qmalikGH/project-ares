@@ -1,5 +1,5 @@
 // GET /api/history?page=1&pageSize=20&type=run|strength|all&status=completed|skipped|modified|all
-// Paginated workout history with quick-stats for the current week.
+// Paginated workout history (up to today) with quick-stats for the current week.
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 
@@ -23,7 +23,11 @@ export const GET = publicGet(async (req, { userId, isOwner }) => {
   const typeFilter = url.searchParams.get("type") ?? "all";
   const statusFilter = url.searchParams.get("status") ?? "all";
 
-  const where: Prisma.WorkoutWhereInput = { userId };
+  // History is what has happened: up to and including today. The plan ahead
+  // lives in /week; without this bound the newest "history" entries were
+  // sessions weeks in the future.
+  const today = userToday();
+  const where: Prisma.WorkoutWhereInput = { userId, date: { lte: today } };
 
   if (typeFilter === "run") {
     where.type = { in: [...RUN_SESSION_TYPES] };
@@ -52,7 +56,6 @@ export const GET = publicGet(async (req, { userId, isOwner }) => {
   ]);
 
   // Quick-stats for the current ISO week (Mon → Sun).
-  const today = userToday();
   const dow = today.getUTCDay() || 7; // Sun = 7
   const weekStart = new Date(today.getTime() - (dow - 1) * 86400000);
 

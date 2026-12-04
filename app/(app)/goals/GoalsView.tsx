@@ -301,6 +301,13 @@ export default function GoalsView() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 pb-32 space-y-6">
+      <header className="pr-28 sm:pr-0">
+        <h1 style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.01em", margin: 0 }}>Ziele</h1>
+        <p className="mt-1 text-xs text-[var(--color-foreground-tertiary)]">
+          Vision, Jahresziel und der laufende Trainingsplan.
+        </p>
+      </header>
+
       {/* VISION */}
       {vision && (
         <Card>

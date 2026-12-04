@@ -130,12 +130,11 @@ export default function NutritionDashboard() {
           >
             {DAY_TYPE_LABEL[data.dayType]}
           </span>
-          <span>Nutrition</span>
+          <span>Ernährung</span>
         </h1>
         {data.source === "template_fallback" && (
           <div className="mt-2 rounded-md border border-amber-900/50 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
-            Kein aktiver MealPlan in der DB — Fallback auf Standard-Template.
-            <code className="ml-1 font-mono">npx tsx scripts/v0_16_seed_meal_plan.ts</code>
+            Kein eigener Ernährungsplan hinterlegt – angezeigt wird die Standardvorlage.
           </div>
         )}
       </header>
@@ -212,7 +211,7 @@ function TodayView({ data, accent }: TodayViewProps) {
       {/* Targets */}
       <section className="rounded-lg border border-[var(--color-border)] p-4">
         <h2 className="mb-3 font-mono text-xs uppercase tracking-wider text-[var(--color-foreground-tertiary)]">
-          Targets
+          Tagesziele
         </h2>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat label="Kalorien-Ziel" value={`${dayPlan.calorieTarget}`} unit="kcal" accent={accent.color} />
@@ -221,7 +220,7 @@ function TodayView({ data, accent }: TodayViewProps) {
           <Stat label="Fett" value={`${dayPlan.fatG}`} unit="g" />
         </div>
         <div className="mt-3 font-mono text-xs text-[var(--color-foreground-tertiary)]">
-          TDEE-Estimate: {dayPlan.tdeeEstimate} kcal · Defizit: {dayPlan.tdeeEstimate - dayPlan.calorieTarget} kcal
+          Geschätzter Verbrauch (TDEE): {dayPlan.tdeeEstimate} kcal · Defizit: {dayPlan.tdeeEstimate - dayPlan.calorieTarget} kcal
         </div>
       </section>
 
@@ -270,8 +269,8 @@ function TodayView({ data, accent }: TodayViewProps) {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           <Stat label="kcal" value={`${totals.kcal}`} unit="kcal" accent={accent.color} />
           <Stat label="Protein" value={`${totals.protein}`} unit="g" />
-          <Stat label="Carbs" value={`${totals.carbs}`} unit="g" />
-          <Stat label="Fat" value={`${totals.fat}`} unit="g" />
+          <Stat label="Kohlenhydrate" value={`${totals.carbs}`} unit="g" />
+          <Stat label="Fett" value={`${totals.fat}`} unit="g" />
           <Stat label="Kosten" value={`${totals.costEur.toFixed(2)}`} unit="€" />
         </div>
         <div className="mt-3 space-y-1">

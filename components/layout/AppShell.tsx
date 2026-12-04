@@ -64,7 +64,7 @@ function SignInLink({ compact }: { compact?: boolean }) {
 function PublicViewNotice() {
   return (
     <div
-      className="mx-auto w-full max-w-lg px-6 pt-2 pb-3 pr-28 text-[11px] leading-snug sm:pr-6"
+      className="px-6 pt-2 pb-3 pr-28 text-[11px] leading-snug sm:pr-6"
       style={{ color: "var(--color-foreground-tertiary)" }}
     >
       Öffentliche Ansicht · echte Trainingsdaten, nur lesbar ·{" "}
@@ -91,9 +91,7 @@ export default function AppShell({ children, isOwner }: { children: React.ReactN
   }, [isOwner]);
 
   return (
-    <div
-      className="min-h-screen pt-[max(env(safe-area-inset-top,0px),0.5rem)] pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"
-    >
+    <div className="min-h-screen">
       {/* Status / notifications cluster — bottom-left on mobile (next to nav),
           top-right on desktop. Glass pill, subtle. */}
       <div
@@ -135,9 +133,10 @@ export default function AppShell({ children, isOwner }: { children: React.ReactN
         )}
       </div>
 
-      {!isOwner && <PublicViewNotice />}
-
-      <div className="mx-auto w-full max-w-lg">
+      {/* The app is a phone-width column. On wide screens two hairlines frame
+          it, so the empty space reads as intended rather than unfinished. */}
+      <div className="mx-auto min-h-screen w-full max-w-lg pt-[max(env(safe-area-inset-top,0px),0.5rem)] pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:border-x lg:border-[var(--color-rule)]">
+        {!isOwner && <PublicViewNotice />}
         {children}
       </div>
 

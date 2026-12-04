@@ -460,7 +460,7 @@ export function TodaySessions({
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold mb-3">Today&apos;s Sessions</h2>
+      <h2 className="text-lg font-semibold mb-3">Einheiten heute</h2>
       <div className="flex flex-col gap-4 divide-y">
         {visible.map((s, i) => {
           const planned =

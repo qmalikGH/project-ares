@@ -12,6 +12,7 @@ import {
 } from "@/components/training/shared";
 import { getSessionColor } from "@/lib/ui/session-colors";
 import { apiGet, loadErrorMessage } from "@/lib/api-get";
+import { therapyPhaseLabel } from "@/lib/ui/labels";
 
 type Position = "past" | "today" | "future";
 
@@ -229,15 +230,15 @@ function SensorSnapshotCard({ sensor }: { sensor: SensorData }) {
         />
         <SensorCell label="Body Battery" value={g.bodyBatteryMorning ?? null} unit="/100" />
         <SensorCell label="RHR" value={g.rhr ?? null} unit="bpm" />
-        <SensorCell label="Subjective" value={u.subjectiveRecovery ?? null} unit="/10" />
+        <SensorCell label="Erholung (subjektiv)" value={u.subjectiveRecovery ?? null} unit="/10" />
         <SensorCell
-          label="Knee Score"
+          label="Knie-Score"
           value={sensor.kneeScore ?? null}
-          sub={sensor.therapyPhase ?? undefined}
+          sub={sensor.therapyPhase ? therapyPhaseLabel(sensor.therapyPhase) : undefined}
           unit="/10"
         />
-        <SensorCell label="Stiffness" value={u.morningStiffness ?? null} unit="/10" />
-        <SensorCell label="Stairs" value={u.stairsScore ?? null} unit="/10" />
+        <SensorCell label="Steifigkeit" value={u.morningStiffness ?? null} unit="/10" />
+        <SensorCell label="Treppe" value={u.stairsScore ?? null} unit="/10" />
       </div>
     </Card>
   );

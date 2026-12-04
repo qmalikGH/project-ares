@@ -107,7 +107,7 @@ export default function SensorsView() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-8">
       <StatsSubNav />
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Sensors</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Sensoren</h1>
         <p className="text-sm text-muted-foreground">
           Garmin-Werte heute vs Baseline · 28-Tage-Trends · Sync-Health
         </p>
@@ -459,10 +459,10 @@ function KneeChart({ trend }: { trend: TrendPoint[] }) {
                   <div className="rounded-md border bg-card p-2 text-xs shadow-md space-y-0.5">
                     <div className="font-semibold">{p.date}</div>
                     {p.morningStiffness != null && (
-                      <div>Stiffness: {p.morningStiffness}/10</div>
+                      <div>Steifigkeit: {p.morningStiffness}/10</div>
                     )}
                     {p.stairsScore != null && (
-                      <div>Stairs: {p.stairsScore}/10</div>
+                      <div>Treppe: {p.stairsScore}/10</div>
                     )}
                   </div>
                 );
@@ -472,7 +472,7 @@ function KneeChart({ trend }: { trend: TrendPoint[] }) {
             <Line
               type="monotone"
               dataKey="morningStiffness"
-              name="Morning Stiffness"
+              name="Morgensteifigkeit"
               stroke="hsl(30 80% 55%)"
               strokeWidth={2}
               dot={{ r: 2 }}
@@ -481,7 +481,7 @@ function KneeChart({ trend }: { trend: TrendPoint[] }) {
             <Line
               type="monotone"
               dataKey="stairsScore"
-              name="Stairs"
+              name="Treppe"
               stroke="hsl(0 70% 55%)"
               strokeWidth={2}
               dot={{ r: 2 }}
@@ -515,7 +515,7 @@ function ACWRChart({ trend }: { trend: TrendPoint[] }) {
   if (!hasData) {
     return (
       <Card>
-        <h2 className="text-lg font-semibold">ACWR + Daily Load</h2>
+        <h2 className="text-lg font-semibold">ACWR und Tageslast</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Noch keine Load-Daten — Workouts müssen abgeschlossen werden.
         </p>
@@ -542,7 +542,7 @@ function ACWRChart({ trend }: { trend: TrendPoint[] }) {
   return (
     <Card>
       <header className="flex items-baseline justify-between mb-3">
-        <h2 className="text-lg font-semibold">ACWR + Daily Load</h2>
+        <h2 className="text-lg font-semibold">ACWR und Tageslast</h2>
         <span
           className={`text-xs font-semibold px-2 py-0.5 rounded ${bandClass[lastBand] ?? ""}`}
         >
@@ -595,7 +595,7 @@ function ACWRChart({ trend }: { trend: TrendPoint[] }) {
               }}
             />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Bar yAxisId="load" dataKey="dailyLoad" name="Daily Load" fill="hsl(220 60% 60%)" opacity={0.5} />
+            <Bar yAxisId="load" dataKey="dailyLoad" name="Tageslast" fill="hsl(220 60% 60%)" opacity={0.5} />
             <Line
               yAxisId="acwr"
               type="monotone"
@@ -654,11 +654,11 @@ function SyncHealthTable({ entries }: { entries: SyncEntry[] }) {
               <th className="text-left font-normal px-2 py-1">Zeit</th>
               <th className="text-left font-normal px-2 py-1">Status</th>
               <th className="text-center font-normal px-2 py-1">HRV</th>
-              <th className="text-center font-normal px-2 py-1">Sleep</th>
+              <th className="text-center font-normal px-2 py-1">Schlaf</th>
               <th className="text-center font-normal px-2 py-1">Battery</th>
               <th className="text-center font-normal px-2 py-1">RHR</th>
-              <th className="text-center font-normal px-2 py-1">Activities</th>
-              <th className="text-left font-normal px-2 py-1">Error</th>
+              <th className="text-center font-normal px-2 py-1">Aktivitäten</th>
+              <th className="text-left font-normal px-2 py-1">Fehler</th>
             </tr>
           </thead>
           <tbody className="divide-y">

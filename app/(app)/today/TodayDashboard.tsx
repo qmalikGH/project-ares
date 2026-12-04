@@ -18,6 +18,7 @@ import type {
 import { WeekStrip } from "@/components/training/WeekStrip";
 import type { Exercise } from "@/lib/coach-engine/types";
 import { exerciseDisplayName } from "@/lib/coach-engine/exercise-label";
+import { coachLine } from "@/lib/ui/coach-line";
 import { ShinWeekCard } from "@/components/today/ShinWeekCard";
 import { useIsOwner } from "@/components/layout/ViewerContext";
 import { cn } from "@/lib/utils";
@@ -299,10 +300,10 @@ function RecoveryStrip({
 
 function sessionStatusLabel(ws: WorkoutState): { label: string; className: string } {
   if (ws?.status === "in_progress")
-    return { label: "Live", className: "border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]" };
+    return { label: "Live", className: "border-[var(--color-accent-amber)] bg-[var(--color-session-threshold-bg)] text-[var(--color-accent-amber)]" };
   if (ws?.status === "completed")
     return { label: "Abgeschlossen", className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" };
-  return { label: "Geplant", className: "border-[var(--border-strong)] text-[var(--text-secondary)]" };
+  return { label: "Geplant", className: "border-[var(--color-border-strong)] text-[var(--color-foreground-secondary)]" };
 }
 
 function RunStructureRows({ structure, color }: { structure: RunStructure; color: string }) {
@@ -740,12 +741,12 @@ function MorningRitual({
     <section className="glass-card p-6">
       {/* Context header */}
       <div className="mb-6">
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+        <h2 className="text-base font-semibold text-[var(--color-foreground)]">
           Morning Check-in
         </h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+        <p className="mt-1 text-sm text-[var(--color-foreground-secondary)]">
           Heute geplant:{" "}
-          <span className="font-medium text-[var(--text-primary)]">
+          <span className="font-medium text-[var(--color-foreground)]">
             {SESSION_LABEL[plannedSession.type] ?? plannedSession.type}
           </span>
           {plannedSession.durationMin ? (
@@ -781,10 +782,10 @@ function MorningRitual({
         {/* Sprint v0.15: optional body weight input */}
         <div>
           <div className="mb-2 flex items-baseline justify-between">
-            <label className="text-sm font-medium text-[var(--text-primary)]">
+            <label className="text-sm font-medium text-[var(--color-foreground)]">
               Körpergewicht
             </label>
-            <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">
+            <span className="text-[10px] uppercase tracking-wider text-[var(--color-foreground-tertiary)]">
               optional
             </span>
           </div>
@@ -798,11 +799,11 @@ function MorningRitual({
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
               placeholder="—"
-              className="num w-28 rounded-md border border-[var(--border-subtle)] bg-white/[0.04] px-3 py-2 text-right text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="num w-28 rounded-md border border-[var(--color-border)] bg-white/[0.04] px-3 py-2 text-right text-sm text-[var(--color-foreground)] focus:border-[var(--color-accent-amber)] focus:outline-none"
             />
-            <span className="text-sm text-[var(--text-tertiary)]">kg</span>
+            <span className="text-sm text-[var(--color-foreground-tertiary)]">kg</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--text-tertiary)]">
+          <p className="mt-1.5 text-[11px] text-[var(--color-foreground-tertiary)]">
             Gym-Waage oder Schätzung. Muss nicht täglich sein.
           </p>
         </div>
@@ -1195,13 +1196,12 @@ export default function TodayDashboard() {
             <div className="avatar">A</div>
             <div>
               <p className="msg" style={{ margin: 0 }}>
-                {today.sensorOutputs.load.band === "HIGH" ? (
-                  <>ACWR erhöht. Heute moderate Intensität halten.</>
-                ) : today.sensorOutputs.readiness.band === "RED" || today.sensorOutputs.readiness.band === "DANGER" ? (
-                  <>Readiness niedrig. Überlege ob heute leichter trainiert wird.</>
-                ) : (
-                  <>Alles im grünen Bereich. Session wie geplant.</>
-                )}
+                {coachLine({
+                  readinessBand: today.sensorOutputs.readiness.band,
+                  loadBand: today.sensorOutputs.load.band,
+                  sessionModified: today.finalSession.wasModified,
+                  restDay: today.finalSession.type === "rest" || today.finalSession.type === "active_recovery",
+                })}
               </p>
               <Link href="/coach" className="link">
                 {isOwner ? "Anpassen →" : "Zum Coach →"}

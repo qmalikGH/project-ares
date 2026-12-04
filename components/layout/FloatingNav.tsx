@@ -3,7 +3,8 @@
 // FloatingNav — full-width bottom bar (v0.12 redesign).
 // Solid dark background, icon + label stacked, amber accent for active tab.
 // Matches the Direction-C prototype screenshot.
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   Clock,
@@ -23,7 +24,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/today", label: "HEUTE", icon: Home },
   { href: "/week", label: "PLAN", icon: CalendarDays },
   { href: "/progress", label: "STATS", icon: Zap },
-  { href: "/nutrition", label: "NUTRITION", icon: Utensils },
+  { href: "/nutrition", label: "ESSEN", icon: Utensils },
   { href: "/goals", label: "ZIELE", icon: Target },
   { href: "/history", label: "HISTORIE", icon: Clock },
 ];
@@ -33,7 +34,6 @@ const INACTIVE_COLOR = "var(--color-foreground-muted)";
 
 export function FloatingNav() {
   const pathname = usePathname();
-  const router = useRouter();
 
   const activeIndex = NAV_ITEMS.findIndex(
     (item) =>
@@ -60,7 +60,10 @@ export function FloatingNav() {
           display: "flex",
           alignItems: "stretch",
           justifyContent: "space-around",
-          margin: 0,
+          // Same width as the app column, so on a wide screen the items sit
+          // under the content instead of spreading across the window.
+          maxWidth: "32rem",
+          margin: "0 auto",
           padding: "8px 0 6px",
           listStyle: "none",
         }}
@@ -72,11 +75,9 @@ export function FloatingNav() {
 
           return (
             <li key={item.href} style={{ flex: 1 }}>
-              <button
-                type="button"
-                onClick={() => router.push(item.href)}
+              <Link
+                href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                aria-label={item.label}
                 style={{
                   display: "flex",
                   flexDirection: "column",
@@ -85,9 +86,7 @@ export function FloatingNav() {
                   gap: 3,
                   width: "100%",
                   padding: "2px 0",
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
+                  textDecoration: "none",
                   WebkitTapHighlightColor: "transparent",
                   transition: "opacity 0.15s",
                   opacity: isActive ? 1 : 0.7,
@@ -111,7 +110,7 @@ export function FloatingNav() {
                 >
                   {item.label}
                 </span>
-              </button>
+              </Link>
             </li>
           );
         })}

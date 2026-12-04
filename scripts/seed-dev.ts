@@ -131,7 +131,7 @@ async function main() {
     data: {
       userId,
       targets: { "5k": "20:30", "10k": "43:00", hm: "1:35:00", hexBarDl: 180, bench: 100, weight: 76 },
-      timeHorizon: "3-5 years",
+      timeHorizon: "3–5 Jahre",
       notes: "Schneller Hybrid-Athlet: unter 20:30 auf 5 km, ohne Kraft zu verlieren.",
     },
   });

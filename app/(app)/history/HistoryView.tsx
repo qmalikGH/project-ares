@@ -81,7 +81,7 @@ export default function HistoryView() {
       <header>
         <h1 style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.01em", margin: 0 }}>Historie</h1>
         <div className="label" style={{ marginTop: 4, opacity: 0.7 }}>
-          <span className="num">{data.quickStats.thisWeekSessions}</span> Sessions · <span className="num">{data.quickStats.thisWeekRunMin}</span> min Lauf diese Woche
+          <span className="num">{data.quickStats.thisWeekSessions}</span> Einheiten · <span className="num">{data.quickStats.thisWeekRunMin}</span> min Lauf diese Woche
         </div>
       </header>
 
@@ -156,9 +156,9 @@ function QuickStats({
   return (
     <div className="grid grid-cols-3 gap-2">
       {[
-        { label: "SESSIONS", value: String(stats.thisWeekSessions), unit: "" },
+        { label: "EINHEITEN", value: String(stats.thisWeekSessions), unit: "" },
         { label: "LAUF", value: String(stats.thisWeekRunMin), unit: "min" },
-        { label: "STRENGTH", value: String(stats.thisWeekStrengthCount), unit: "" },
+        { label: "KRAFT", value: String(stats.thisWeekStrengthCount), unit: "" },
       ].map((s) => (
         <div
           key={s.label}
@@ -195,13 +195,13 @@ function FilterBar({
   const typeOptions: { v: TypeFilter; label: string }[] = [
     { v: "all", label: "Alle" },
     { v: "run", label: "Lauf" },
-    { v: "strength", label: "Strength" },
+    { v: "strength", label: "Kraft" },
   ];
   const statusOptions: { v: StatusFilter; label: string }[] = [
     { v: "all", label: "Alle" },
-    { v: "completed", label: "Completed" },
-    { v: "modified", label: "Modified" },
-    { v: "skipped", label: "Skipped" },
+    { v: "completed", label: "Erledigt" },
+    { v: "modified", label: "Angepasst" },
+    { v: "skipped", label: "Ausgelassen" },
   ];
 
   return (
@@ -359,14 +359,14 @@ function WorkoutDetail({ workout }: { workout: WorkoutItem }) {
         {workout.sensorMorning && (
           <>
             <div>
-              <p className="text-muted-foreground">Morning Stiffness</p>
+              <p className="text-muted-foreground">Morgensteifigkeit</p>
               <p className="font-semibold tabular-nums">
                 {workout.sensorMorning.stiffness ?? "—"}
                 {workout.sensorMorning.stiffness != null && "/10"}
               </p>
             </div>
             <div>
-              <p className="text-muted-foreground">Stairs</p>
+              <p className="text-muted-foreground">Treppe</p>
               <p className="font-semibold tabular-nums">
                 {workout.sensorMorning.stairs ?? "—"}
                 {workout.sensorMorning.stairs != null && "/10"}

@@ -14,7 +14,7 @@ export const PrimaryButton = forwardRef<
     ref={ref}
     className={cn(
       "inline-flex h-12 w-full items-center justify-center rounded-full",
-      "bg-[var(--accent)] text-[#0a0a0b] font-semibold text-sm",
+      "bg-[var(--color-nav-accent)] text-[#0a0a0b] font-semibold text-sm",
       "transition-all duration-200",
       "hover:bg-[#a5e0fb] active:scale-[0.98]",
       "disabled:cursor-not-allowed disabled:opacity-40",

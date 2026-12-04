@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useIsOwner } from "@/components/layout/ViewerContext";
+import { kneeTrendLabel, phaseLabel } from "@/lib/ui/labels";
 
 interface ReviewResponse {
   status: string;
@@ -61,7 +62,7 @@ interface TestResultResponse {
 }
 
 const DECISION_LABELS: Record<string, { label: string; color: string }> = {
-  PROCEED: { label: "Proceed → nächster Block", color: "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30" },
+  PROCEED: { label: "Weiter → nächster Block", color: "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30" },
   EXTEND_PHASE: { label: "Block verlängern", color: "text-yellow-800 dark:text-yellow-300 bg-yellow-500/10 border-yellow-500/30" },
   ADJUST_PHASE: { label: "Intensität reduzieren", color: "text-orange-800 dark:text-orange-300 bg-orange-500/10 border-orange-500/30" },
   DEFER: { label: "Block verschieben", color: "text-red-700 dark:text-red-400 bg-red-500/10 border-red-500/30" },
@@ -140,7 +141,7 @@ export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
               {DECISION_LABELS[data.decision.decision]?.label ?? data.decision.decision}
             </div>
             {data.decision.nextPhase && (
-              <p className="mt-2 text-sm">Nächste Phase: <span className="font-mono">{data.decision.nextPhase}</span></p>
+              <p className="mt-2 text-sm">Nächste Phase: {phaseLabel(data.decision.nextPhase)}</p>
             )}
           </section>
 
@@ -158,13 +159,13 @@ export default function BlockReviewClient({ phaseId }: { phaseId: string }) {
               <dd className={data.reviewInput.performanceMarkerMet ? "text-emerald-600" : "text-orange-600"}>
                 {data.reviewInput.performanceMarkerMet ? "erreicht" : "verfehlt"}
               </dd>
-              <dt className="text-muted-foreground">Avg ACWR</dt>
+              <dt className="text-muted-foreground">Ø ACWR</dt>
               <dd className="tabular-nums">{data.reviewInput.averageACWR.toFixed(2)}</dd>
-              <dt className="text-muted-foreground">Avg Readiness</dt>
+              <dt className="text-muted-foreground">Ø Readiness</dt>
               <dd className="tabular-nums">{data.reviewInput.averageReadiness}/100</dd>
-              <dt className="text-muted-foreground">Knee-Trend</dt>
-              <dd>{data.reviewInput.kneeScoreTrend}</dd>
-              <dt className="text-muted-foreground">Missed Sessions</dt>
+              <dt className="text-muted-foreground">Knie-Trend</dt>
+              <dd>{kneeTrendLabel(data.reviewInput.kneeScoreTrend)}</dd>
+              <dt className="text-muted-foreground">Verpasste Einheiten</dt>
               <dd className="tabular-nums">{data.reviewInput.missedSessionsCount}</dd>
               <dt className="text-muted-foreground">TID (Z1/Z2/Z3)</dt>
               <dd className="tabular-nums">{data.reviewInput.actualTID.z1}% / {data.reviewInput.actualTID.z2}% / {data.reviewInput.actualTID.z3}%</dd>
