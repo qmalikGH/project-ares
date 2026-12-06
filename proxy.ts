@@ -20,8 +20,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { INDEXABLE_PAGES, isPublicViewEnabled, isPublicViewRequest } from "@/lib/auth/public-view";
 import { SESSION_COOKIE, decryptSession } from "@/lib/auth/session";
 
-/** No credential of any kind required. */
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout"];
+/**
+ * No credential of any kind required. /impressum is the legal notice and
+ * privacy policy: static, no data, reachable whether or not the public view
+ * is on.
+ */
+const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout", "/impressum"];
 
 /**
  * Routes that carry their OWN shared secret (COACHING_EXPORT_TOKEN, verified

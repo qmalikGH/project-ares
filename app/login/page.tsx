@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import LoginForm from "./LoginForm";
@@ -18,6 +19,14 @@ export default function LoginPage() {
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>
+      <footer className="flex gap-4 text-xs text-muted-foreground">
+        <Link href="/impressum" className="transition-colors hover:text-[var(--color-foreground)]">
+          Impressum
+        </Link>
+        <Link href="/impressum#datenschutz" className="transition-colors hover:text-[var(--color-foreground)]">
+          Datenschutz
+        </Link>
+      </footer>
     </main>
   );
 }
