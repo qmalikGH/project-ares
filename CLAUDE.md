@@ -17,3 +17,4 @@ Aufträge aus dem Coaching-Chat kommen als GitHub-Issues mit Label `coach`.
 - Neue Felder mit Freitext oder Garmin-IDs: prüfen, ob sie für Besucher ausgeblendet werden müssen (`lib/auth/redact.ts`).
 - Einstellungen, Admin, Debug und Garmin-Routen werden nie öffentlich.
 - Screenshots und Demos nur aus `npm run seed:dev` (erfundene Daten), nie aus Production.
+- `/impressum` (Impressum und Datenschutz) ist immer öffentlich, wie `/login`. Name, Anschrift und E-Mail kommen nur aus den Vercel-Variablen `IMPRINT_NAME`, `IMPRINT_ADDRESS`, `IMPRINT_EMAIL`, nie ins Repo. Wer etwas einbaut, das Besucherdaten verarbeitet (Cookies, Analytics, externe Inhalte, Formulare), passt die Datenschutzerklärung in `app/impressum/page.tsx` im selben PR an.

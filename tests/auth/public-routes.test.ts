@@ -75,7 +75,16 @@ describe("public pages", () => {
     expect(publicPages).toEqual(
       [...PUBLIC_PAGES, "/blocks/cm1abc23def/review", "/day/2026-12-02"].sort(),
     );
+    // Outside the public view. /login and /impressum are still reachable for
+    // everyone: proxy.ts opens them (PUBLIC_PATHS) whether or not the switch is on.
     const privatePages = pageFiles.map(urlFor).filter((u) => !isPublicViewPath(u)).sort();
-    expect(privatePages).toEqual(["/confirm", "/goals/evaluate", "/login", "/onboarding", "/settings"]);
+    expect(privatePages).toEqual([
+      "/confirm",
+      "/goals/evaluate",
+      "/impressum",
+      "/login",
+      "/onboarding",
+      "/settings",
+    ]);
   });
 });

@@ -163,6 +163,21 @@ function Landing() {
           ))}
         </ul>
       </section>
+
+      <footer
+        className="mt-16 flex flex-wrap gap-x-5 gap-y-2 border-t pt-6 text-xs text-[var(--color-foreground-tertiary)]"
+        style={{ borderColor: "var(--color-rule)" }}
+      >
+        <Link href="/impressum" className="transition-colors hover:text-[var(--color-foreground)]">
+          Impressum
+        </Link>
+        <Link href="/impressum#datenschutz" className="transition-colors hover:text-[var(--color-foreground)]">
+          Datenschutz
+        </Link>
+        <a href={REPO_URL} className="transition-colors hover:text-[var(--color-foreground)]">
+          GitHub
+        </a>
+      </footer>
     </main>
   );
 }

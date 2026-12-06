@@ -143,6 +143,11 @@ visitor without a session may read, through three independent layers:
 
 Data pages send `noindex`; only the landing page is indexable.
 
+The legal notice and privacy policy (`/impressum`) are public with or without
+the switch. They read the operator's name, address and email from
+`IMPRINT_NAME`, `IMPRINT_ADDRESS` and `IMPRINT_EMAIL` at build time, so none of
+it is in the repository; a production build fails when one is missing.
+
 ## Tech stack
 
 Next.js 16 (App Router) · React 19 · TypeScript · PostgreSQL (Neon) with

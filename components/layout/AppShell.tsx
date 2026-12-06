@@ -70,6 +70,10 @@ function PublicViewNotice() {
       Öffentliche Ansicht · echte Trainingsdaten, nur lesbar ·{" "}
       <Link href="/" className="underline underline-offset-2 hover:text-[var(--color-foreground-secondary)]">
         Über das Projekt
+      </Link>{" "}
+      ·{" "}
+      <Link href="/impressum" className="underline underline-offset-2 hover:text-[var(--color-foreground-secondary)]">
+        Impressum
       </Link>
     </div>
   );

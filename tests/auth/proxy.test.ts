@@ -94,6 +94,19 @@ describe("proxy gate", () => {
     }
   });
 
+  it("keeps the legal notice public, with the public view off and on", async () => {
+    for (const flag of [undefined, "1"]) {
+      if (flag === undefined) delete process.env.PUBLIC_VIEW;
+      else process.env.PUBLIC_VIEW = flag;
+      const res = await proxy(request("/impressum"));
+      expect(passedThrough(res), `PUBLIC_VIEW=${flag}`).toBe(true);
+      // Not a data page: no noindex header from the visitor branch; the page
+      // itself carries robots noindex in its metadata.
+      expect(res.headers.get("x-robots-tag")).toBeNull();
+    }
+    delete process.env.PUBLIC_VIEW;
+  });
+
   it("lets the self-authenticating coaching routes reach their own token check", async () => {
     for (const path of ["/api/coaching-export", "/api/coaching-update"]) {
       expect(passedThrough(await proxy(request(path))), path).toBe(true);
